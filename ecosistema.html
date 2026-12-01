@@ -32,17 +32,28 @@
       <p>Dalle missioni RoboClean al rendimento del parco e ai risultati per il cliente.</p>
     </div>
 
-    <section class="scene" id="scena" aria-label="Piattaforme Solar OAK attorno al marchio">
+    <section class="scene" id="scena" aria-label="Il parco solare Solar OAK e le sue piattaforme">
       <div class="space">
         <div class="world" aria-hidden="true">
           <div class="plane">
-            <div class="field"></div>
-            <div class="ring ring--outer"><span class="ring-spin"><span class="satellite"></span></span></div>
-            <div class="ring ring--orbit"></div>
-            <div class="ring ring--comet"><span class="ring-spin"><span class="comet-trail"></span><span class="comet-head"></span></span></div>
-            <div class="ring ring--inner"><span class="ring-spin"><span class="satellite satellite--amber"></span></span></div>
-            <div class="tilt"><div class="ring ring--tilted"><span class="ring-spin"><span class="satellite satellite--small"></span></span></div></div>
-            <div class="pad"></div>
+            <b class="ground"></b>
+            <span class="shade"></span><span class="shade"></span><span class="shade"></span><span class="shade"></span><span class="shade"></span>
+            <div class="row"><i></i><i></i><i></i><i></i></div>
+            <div class="row"><i></i><i></i><i></i><i></i></div>
+            <div class="row"><i></i><i></i><i></i><i></i></div>
+            <div class="row"><i></i><i></i><i></i><i></i></div>
+            <div class="row"><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+
+        <div class="route" aria-hidden="true">
+          <div class="route-plane">
+            <svg class="track" viewBox="0 0 1000 660" preserveAspectRatio="none" focusable="false">
+              <path d="M20 640 L500 640 L980 640 L980 20 L20 20 L20 146 L950 146 L950 250 L50 250 L50 354 L950 354 L950 458 L20 458 Z"/>
+            </svg>
+            <div class="beads">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
           </div>
         </div>
 
@@ -56,56 +67,39 @@
           </div>
         </div>
 
-        <nav class="orbit" id="piattaforme" aria-label="Piattaforme Solar OAK" tabindex="-1">
-          <div class="orbit-plane">
-            <ul class="orbit-spin" role="list">
-              <li class="node node--cabina">
-                <div class="node-spin">
-                  <span class="node-shadow" aria-hidden="true"></span>
-                  <div class="node-stand">
-                    <a class="platform" href="/cabina_di_regia?modalita=pilota">
-                      <img class="platform-art" src="/icone/ecosistema-3d-cabina.webp" width="320" height="320" alt="">
-                      <span class="platform-copy">
-                        <strong>Cabina di Regia</strong>
-                        <span>Missioni, robot e ticket</span>
-                      </span>
-                      <span class="arrow" aria-hidden="true"></span>
-                    </a>
-                  </div>
-                </div>
-              </li>
-              <li class="node node--performance">
-                <div class="node-spin">
-                  <span class="node-shadow" aria-hidden="true"></span>
-                  <div class="node-stand">
-                    <a class="platform" href="/performance">
-                      <img class="platform-art" src="/icone/ecosistema-3d-performance.webp" width="320" height="320" alt="">
-                      <span class="platform-copy">
-                        <strong>Solar OAK Performance</strong>
-                        <span>Produzione, perdite e rendimento recuperato</span>
-                      </span>
-                      <span class="arrow" aria-hidden="true"></span>
-                    </a>
-                  </div>
-                </div>
-              </li>
-              <li class="node node--cliente">
-                <div class="node-spin">
-                  <span class="node-shadow" aria-hidden="true"></span>
-                  <div class="node-stand">
-                    <a class="platform" href="/portale-cliente">
-                      <img class="platform-art" src="/icone/ecosistema-3d-portale.webp" width="320" height="320" alt="">
-                      <span class="platform-copy">
-                        <strong>Portale Cliente</strong>
-                        <span>I risultati del tuo impianto</span>
-                      </span>
-                      <span class="arrow" aria-hidden="true"></span>
-                    </a>
-                  </div>
-                </div>
-              </li>
-            </ul>
-          </div>
+        <nav class="stations" id="piattaforme" aria-label="Piattaforme Solar OAK" tabindex="-1">
+          <ul role="list">
+            <li class="station station--cabina">
+              <a class="platform" href="/cabina_di_regia?modalita=pilota">
+                <img class="platform-art" src="/icone/ecosistema-3d-cabina.webp" width="320" height="320" alt="">
+                <span class="platform-copy">
+                  <strong>Cabina di Regia</strong>
+                  <span>Missioni, robot e ticket</span>
+                </span>
+                <span class="arrow" aria-hidden="true"></span>
+              </a>
+            </li>
+            <li class="station station--performance">
+              <a class="platform" href="/performance">
+                <img class="platform-art" src="/icone/ecosistema-3d-performance.webp" width="320" height="320" alt="">
+                <span class="platform-copy">
+                  <strong>Solar OAK Performance</strong>
+                  <span>Produzione, perdite e rendimento recuperato</span>
+                </span>
+                <span class="arrow" aria-hidden="true"></span>
+              </a>
+            </li>
+            <li class="station station--cliente">
+              <a class="platform" href="/portale-cliente">
+                <img class="platform-art" src="/icone/ecosistema-3d-portale.webp" width="320" height="320" alt="">
+                <span class="platform-copy">
+                  <strong>Portale Cliente</strong>
+                  <span>I risultati del tuo impianto</span>
+                </span>
+                <span class="arrow" aria-hidden="true"></span>
+              </a>
+            </li>
+          </ul>
         </nav>
       </div>
 
@@ -121,7 +115,6 @@
         </nav>
       </div>
     </section>
-
   </main>
 </body>
 </html>

@@ -124,7 +124,11 @@ img { display: block; max-width: 100%; }
   text-wrap: pretty;
 }
 
-/* ── Scena: impianto comune ──────────────────────────────── */
+/* ── Scena: il parco ─────────────────────────────────────────
+   Il piano del parco misura Wp × 0,66 Wp. Il logo galleggia sopra il bordo di fondo,
+   la linea di luce corre sul perimetro e nei corridoi tra i filari, le piattaforme
+   stanno sul tratto davanti. yb e yc sono le proiezioni del bordo di fondo e del tratto
+   davanti: dipendono solo da inclinazione e prospettiva, quindi restano calcoli esatti. */
 .scene {
   position: relative;
   overflow: hidden;
@@ -132,141 +136,177 @@ img { display: block; max-width: 100%; }
   padding-bottom: .75rem;
 }
 .space {
-  --tilt: 57deg;
-  --k: 1;
-  --R: min(46vw, 14rem);
-  --stage-h: 17rem;
-  --cy: 11rem;
-  --plate-w: min(66vw, 16.5rem);
-  --lift: .9rem;
+  --tilt: 46deg;
+  --row-tilt: 20deg;
+  --kp: 2.7;
+  --T: 22s;
+  --light-start: 2.3s;
+  --Wp: min(100vw - 2 * var(--gutter), 34rem);
+  --plate-w: min(68vw, 17rem);
+  --plate-h: calc(var(--plate-w) / 2.93);
+  --ov: calc(var(--Wp) * .03);
+  --sb: calc(var(--kp) / (var(--kp) + .33 * sin(var(--tilt))));
+  --sc: calc(var(--kp) / (var(--kp) - .31 * sin(var(--tilt))));
+  --yb: calc(var(--Wp) * .33 * cos(var(--tilt)) * var(--sb));
+  --yc: calc(var(--Wp) * .31 * cos(var(--tilt)) * var(--sc));
+  --u: tan(atan2(var(--Wp), 1000px));
+  --cy: calc(1.5rem + var(--plate-h) - var(--ov) + var(--yb));
+  --stage-h: calc(var(--cy) + var(--yc) + 1.6rem);
   position: relative;
   padding-top: var(--stage-h);
 }
-.world {
+.world, .route {
   position: absolute;
   inset: 0 0 auto;
   height: var(--stage-h);
-  perspective: calc(var(--R) * 8);
+  perspective: calc(var(--Wp) * var(--kp));
   perspective-origin: 50% var(--cy);
   pointer-events: none;
 }
+.world { z-index: 1; }
+.route { z-index: 2; }
 .world::before {
   content: "";
   position: absolute;
   left: 50%;
   top: var(--cy);
-  width: calc(var(--R) * 3.4);
-  height: calc(var(--R) * 2.2);
-  translate: -50% -58%;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, .95), rgba(255, 255, 255, .55) 45%, rgba(255, 255, 255, 0));
+  width: calc(var(--Wp) * 1.5);
+  height: calc(var(--Wp) * .9);
+  translate: -50% -55%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .95), rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, 0));
 }
-.plane, .orbit-plane {
+.plane, .route-plane {
   position: absolute;
   left: 50%;
   top: var(--cy);
-  width: calc(var(--R) * 2);
-  height: calc(var(--R) * 2);
-  margin: calc(var(--R) * -1) 0 0 calc(var(--R) * -1);
-  transform: rotateX(var(--tilt)) scaleX(var(--k));
-  transform-style: preserve-3d;
+  width: var(--Wp);
+  height: calc(var(--Wp) * .66);
+  margin: calc(var(--Wp) * -.33) 0 0 calc(var(--Wp) * -.5);
+  transform: rotateX(var(--tilt));
 }
-.field {
-  position: absolute;
-  inset: -30%;
-  background: url("/icone/ecosistema-campo.svg") center / 26px 26px;
-  -webkit-mask-image: radial-gradient(closest-side, rgba(0, 0, 0, .9) 30%, transparent 88%);
-  mask-image: radial-gradient(closest-side, rgba(0, 0, 0, .9) 30%, transparent 88%);
-}
-.ring {
+.plane { transform-style: preserve-3d; }
+.ground {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
+  border: 1px solid rgba(31, 56, 100, .13);
+  border-radius: 1.6% / 2.4%;
+  background: linear-gradient(180deg, #e3eaf3, #eef2f7 70%, #f1f4f8);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .6), 0 18px 40px -20px rgba(19, 41, 69, .25);
 }
-.ring--orbit { border: 1.5px solid rgba(31, 56, 100, .34); }
-.ring--inner { inset: 17%; border: 1px dashed rgba(31, 56, 100, .3); transform: translateZ(14px); }
-.ring--outer { inset: -16%; border: 1px solid rgba(31, 56, 100, .15); transform: translateZ(-26px); }
-.tilt { position: absolute; inset: 8%; transform: rotateY(17deg) rotateX(-9deg); }
-.ring--tilted { border: 1px solid rgba(242, 165, 44, .38); }
-.ring-spin { position: absolute; inset: 0; border-radius: 50%; }
-/* ponytail: i satelliti girano attorno a un punto di dimensione zero, così il livello composito resta grande quanto il pallino e non quanto l’anello. */
-:is(.ring--outer, .ring--inner, .ring--tilted) .ring-spin { inset: auto; left: 50%; top: 50%; width: 0; height: 0; }
-.ring--outer { --sat-y: calc(var(--R) * -1.32); }
-.ring--inner { --sat-y: calc(var(--R) * -.66); }
-.ring--tilted { --sat-y: calc(var(--R) * -.84); }
-.satellite {
+.shade {
+  position: absolute;
+  left: 8%;
+  width: 84%;
+  height: 3.6%;
+  background: linear-gradient(180deg, rgba(19, 41, 69, 0), rgba(19, 41, 69, .17));
+}
+.shade:nth-of-type(1) { top: 7%; }
+.shade:nth-of-type(2) { top: 22.76%; }
+.shade:nth-of-type(3) { top: 38.52%; }
+.shade:nth-of-type(4) { top: 54.28%; }
+.shade:nth-of-type(5) { top: 70.04%; }
+/* Un filare: quattro tavole di moduli, alzate verso il sole sul bordo di fondo. */
+.row {
+  position: absolute;
+  left: 8%;
+  display: flex;
+  gap: 1.2%;
+  width: 84%;
+  height: 7.273%;
+  transform-origin: 50% 100%;
+  transform: rotateX(calc(-1 * var(--row-tilt)));
+}
+/* La polvere sulle quattro tavole del filare: la luce la toglie quando passa nel corridoio accanto. */
+.row::after {
+  --dust: rgba(214, 200, 168, .36);
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--dust) 0 24.1%, transparent 24.1% 25.3%, var(--dust) 25.3% 49.4%, transparent 49.4% 50.6%, var(--dust) 50.6% 74.7%, transparent 74.7% 75.9%, var(--dust) 75.9% 100%);
+  pointer-events: none;
+}
+.row:nth-of-type(1) { top: 10.606%; }
+.row:nth-of-type(2) { top: 26.364%; }
+.row:nth-of-type(3) { top: 42.121%; }
+.row:nth-of-type(4) { top: 57.879%; }
+.row:nth-of-type(5) { top: 73.636%; }
+.row i {
+  flex: 1;
+  border-radius: 2px;
+  background:
+    linear-gradient(170deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(transparent calc(50% - .5px), rgba(255, 255, 255, .3) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(255, 255, 255, .3) calc(10% - 1px) 10%),
+    #213f70;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24), 0 3px 0 #13284a, 0 5px 4px rgba(19, 41, 69, .25);
+}
+
+/* La linea di luce: il tracciato fisso e la scia che lo percorre. */
+.track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.track path {
+  fill: none;
+  stroke: rgba(242, 165, 44, .32);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.beads {
   position: absolute;
   left: 0;
   top: 0;
-  translate: 0 var(--sat-y);
-  width: 9px;
-  height: 9px;
-  margin: -7.5px 0 0 -7.5px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: var(--navy);
-  box-sizing: content-box;
+  width: 1000px;
+  height: 660px;
+  transform-origin: 0 0;
+  scale: var(--u);
 }
-.satellite--amber { background: var(--amber); box-shadow: none; }
-.satellite--small { width: 7px; height: 7px; margin: -5px 0 0 -5px; background: var(--amber); }
-.comet-trail {
+.beads span {
+  --b: 13px;
+  --o: 1;
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0turn .7turn, rgba(242, 165, 44, 0) .7turn, rgba(242, 165, 44, .95) 1turn);
-  -webkit-mask-image: radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px), #000 calc(100% - .5px), transparent 100%);
-  mask-image: radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px), #000 calc(100% - .5px), transparent 100%);
-}
-.comet-head {
-  position: absolute;
-  left: 50%;
+  left: 0;
   top: 0;
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
+  width: var(--b);
+  height: var(--b);
   border-radius: 50%;
-  background: #ffc35a;
-  box-shadow: 0 0 0 4px rgba(242, 165, 44, .25), 0 0 18px 6px rgba(242, 165, 44, .45);
+  background: var(--amber);
+  opacity: 0;
+  offset-path: path("M20 640 L500 640 L980 640 L980 20 L20 20 L20 146 L950 146 L950 250 L50 250 L50 354 L950 354 L950 458 L20 458 Z");
+  offset-rotate: 0deg;
+  offset-anchor: center;
 }
-.pad {
-  position: absolute;
-  inset: 30%;
-  border: 1px solid rgba(31, 56, 100, .14);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #fff 40%, #f4f7fb 78%, #e8eef6);
-  box-shadow: 0 0 0 9px rgba(255, 255, 255, .5), 0 0 0 10px rgba(31, 56, 100, .06);
-}
-.pad::before {
-  content: "";
-  position: absolute;
-  inset: 16%;
-  border: 1px solid rgba(242, 165, 44, .4);
-  border-radius: 50%;
-}
-.pad::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 96%;
-  height: 26%;
-  translate: -50% -60%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(19, 41, 69, .24), rgba(19, 41, 69, .08) 60%, rgba(19, 41, 69, 0));
-}
+.beads span:nth-child(1) { --i: 0; --b: 28px; --o: 1.0; background: #ffc35a; box-shadow: 0 0 24px 9px rgba(242, 165, 44, .5); }
+.beads span:nth-child(2) { --i: 1; --b: 26px; --o: 0.93; }
+.beads span:nth-child(3) { --i: 2; --b: 25px; --o: 0.86; }
+.beads span:nth-child(4) { --i: 3; --b: 23px; --o: 0.79; }
+.beads span:nth-child(5) { --i: 4; --b: 22px; --o: 0.72; }
+.beads span:nth-child(6) { --i: 5; --b: 20px; --o: 0.65; }
+.beads span:nth-child(7) { --i: 6; --b: 19px; --o: 0.58; }
+.beads span:nth-child(8) { --i: 7; --b: 17px; --o: 0.5; }
+.beads span:nth-child(9) { --i: 8; --b: 16px; --o: 0.43; }
+.beads span:nth-child(10) { --i: 9; --b: 14px; --o: 0.36; }
+.beads span:nth-child(11) { --i: 10; --b: 13px; --o: 0.29; }
+.beads span:nth-child(12) { --i: 11; --b: 11px; --o: 0.22; }
+.beads span:nth-child(13) { --i: 12; --b: 10px; --o: 0.15; }
+.beads span:nth-child(14) { --i: 13; --b: 8px; --o: 0.08; }
 
-/* Il marchio: lastra in piedi al centro del piano */
+/* Il marchio galleggia sopra il bordo di fondo del parco. */
 .core {
   position: absolute;
   z-index: 3;
   left: 50%;
-  top: var(--cy);
-  translate: -50% calc(-100% - var(--lift, 0px));
+  top: calc(var(--cy) - var(--yb) + var(--ov));
+  translate: -50% -100%;
   pointer-events: none;
 }
 .plate {
   position: relative;
   width: var(--plate-w);
-  margin-bottom: 2px;
   border: 1px solid rgba(31, 56, 100, .1);
   border-radius: clamp(1rem, 4.5%, 1.6rem);
   background: linear-gradient(180deg, #fff 0%, #fbfcfe 100%);
@@ -284,6 +324,7 @@ img { display: block; max-width: 100%; }
   height: 82.62%;
   perspective: 600px;
   opacity: 0;
+  pointer-events: none;
 }
 .tiles > span {
   position: absolute;
@@ -316,10 +357,10 @@ img { display: block; max-width: 100%; }
   --d: 330ms;
 }
 
-/* Le tre piattaforme */
-.orbit { position: relative; z-index: 2; }
-.orbit:focus { outline: none; }
-.orbit-spin {
+/* ── Le tre piattaforme ──────────────────────────────────── */
+.stations { position: relative; z-index: 4; }
+.stations:focus { outline: none; }
+.stations ul {
   display: grid;
   gap: .75rem;
   width: min(34rem, 100% - 2 * var(--gutter));
@@ -327,12 +368,10 @@ img { display: block; max-width: 100%; }
   padding: 0;
   list-style: none;
 }
-.node { position: relative; }
-.node--cabina { --cd: 520ms; }
-.node--performance { --cd: 640ms; }
-.node--cliente { --cd: 720ms; }
-.node-spin, .node-stand, .orbit-plane { display: contents; }
-.node-shadow { display: none; }
+/* Frazione del percorso in cui la luce passa sotto ogni piattaforma (6820 unità di tracciato). */
+.station--cabina { --cd: 520ms; --f: 0; }
+.station--performance { --cd: 640ms; --f: .07038; }
+.station--cliente { --cd: 720ms; --f: .14076; }
 
 .platform {
   position: relative;
@@ -353,15 +392,22 @@ img { display: block; max-width: 100%; }
   text-decoration: none;
   transition: transform 280ms var(--ease-ui), border-color 200ms ease;
 }
-.platform::after {
+.platform::before, .platform::after {
   content: "";
   position: absolute;
   inset: -1px;
   border-radius: inherit;
-  box-shadow: 0 24px 44px -18px rgba(19, 41, 69, .42), 0 6px 14px -8px rgba(138, 90, 12, .35);
   opacity: 0;
-  transition: opacity 280ms ease;
   pointer-events: none;
+}
+/* ::before si accende quando la luce passa sotto la carta, ::after risponde a mouse e fuoco. */
+.platform::before {
+  border: 1.5px solid rgba(242, 165, 44, .9);
+  box-shadow: 0 14px 30px -12px rgba(138, 90, 12, .45);
+}
+.platform::after {
+  box-shadow: 0 24px 44px -18px rgba(19, 41, 69, .42), 0 6px 14px -8px rgba(138, 90, 12, .35);
+  transition: opacity 280ms ease;
 }
 .platform-art {
   width: 5.2rem;
@@ -402,10 +448,9 @@ img { display: block; max-width: 100%; }
 .platform > .arrow::before { inset: calc(50% - .75px) .58rem auto .52rem; }
 .platform > .arrow::after { top: calc(50% - .2rem); right: .58rem; width: .4rem; height: .4rem; }
 
-.platform:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 1.15rem; }
+.platform:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 1.15rem; transform: translateY(-4px); }
 .platform:is(:focus-visible, :active) { border-color: rgba(242, 165, 44, .8); }
 .platform:is(:focus-visible, :active)::after { opacity: 1; }
-.platform:focus-visible { transform: translateY(-4px); }
 .platform:focus-visible > .arrow { background: var(--amber); border-color: var(--amber); color: var(--ink); }
 .platform:active { transform: translateY(-1px) scale(.98); transition-duration: 120ms; }
 @media (hover: hover) and (pointer: fine) {
@@ -416,7 +461,7 @@ img { display: block; max-width: 100%; }
   .platform:active { transform: translateY(-2px) scale(.98); }
 }
 
-/* Barra sotto la scena */
+/* ── Barra sotto la scena ────────────────────────────────── */
 .scene-bar {
   display: flex;
   justify-content: center;
@@ -468,87 +513,27 @@ img { display: block; max-width: 100%; }
 /* ── Tablet verticale ────────────────────────────────────── */
 @media (min-width: 600px) {
   .space {
-    --R: min(38vw, 21rem);
-    --stage-h: clamp(21rem, calc(100svh - 34rem), 34rem);
-    --cy: calc(var(--stage-h) * .64);
-    --plate-w: min(46vw, 22rem);
-    --lift: 1.2rem;
-    --tilt: 60deg;
+    --tilt: 50deg;
+    --Wp: min(86vw, 40rem);
+    --plate-w: min(50vw, 22rem);
   }
 }
 
-@media (min-width: 900px) {
-  .orbit-spin { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(62rem, 100% - 2 * var(--gutter)); }
-  .platform { height: 100%; }
-}
-
-/* ── Scena orbitale: schermi larghi ──────────────────────── */
-@media (min-width: 1100px) and (min-height: 580px) {
+/* ── Schermi larghi: le piattaforme stanno sul tratto davanti al parco ── */
+@media (min-width: 900px) and (min-height: 560px) {
   @supports (transform-style: preserve-3d) and (width: calc(1px * tan(atan2(1px, 1px)))) {
     .space {
-      /* Orbita ellittica: la profondità (R) viene dall’altezza, la larghezza (Rx) dallo spazio ai lati. */
-      --tilt: 58deg;
-      --R: clamp(15rem, min(100cqh - 12rem, 50cqw - 11.25rem), 30rem);
-      --card-w: clamp(17.5rem, calc(var(--R) * .74), 19rem);
-      --Rx: clamp(var(--R), 50cqw - var(--card-w) / 2 - 2rem, var(--R) * 1.7);
-      --k: tan(atan2(var(--Rx), var(--R)));
-      --cy: calc(50% + 74px - var(--R) * .1);
-      --plate-w: calc(var(--R) * clamp(.7, .7 + (var(--k) - 1) * .6, .86) - max(0px, 17rem - var(--R)) * .6);
-      --lift: calc(var(--R) * .06);
+      --tilt: 60deg;
+      --card-w: clamp(16.5rem, 21cqw, 18.5rem);
+      --card-h: 6.6rem;
+      --Wp: clamp(34rem, min(220cqh - 13rem, (100cqw - 2 * var(--gutter) - var(--card-w)) * .96), 78rem);
+      --plate-w: clamp(15rem, calc(var(--Wp) * .42), 25rem);
+      --cy: calc(50% + (var(--plate-h) - var(--ov) + var(--yb) - var(--yc) - var(--card-h) / 2) / 2);
       container-type: size;
       height: clamp(26rem, calc(100svh - 15rem), 50rem);
       padding-top: 0;
     }
-    .world { height: auto; inset: 0; }
-    .orbit {
-      position: absolute;
-      z-index: 2;
-      inset: 0;
-      perspective: calc(var(--R) * 8);
-      perspective-origin: 50% var(--cy);
-      pointer-events: none;
-    }
-    .orbit-plane { display: block; }
-    .orbit-spin {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: auto;
-      margin: 0;
-      transform-style: preserve-3d;
-    }
-    .node {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 0;
-      height: 0;
-      transform: rotate(var(--phi)) translateX(var(--R)) rotate(calc(-1 * var(--phi)));
-      transform-style: preserve-3d;
-    }
-    .node--cabina { --phi: 90deg; }
-    .node--performance { --phi: -30deg; }
-    .node--cliente { --phi: 210deg; }
-    .node-spin, .node-stand { display: block; position: absolute; inset: 0; transform-style: preserve-3d; }
-    .node-stand { transform: scaleX(calc(1 / var(--k))) rotateX(calc(-1 * var(--tilt))); }
-    .node-shadow {
-      display: block;
-      position: absolute;
-      left: calc(var(--card-w) * -.46 / var(--k));
-      top: -1.35rem;
-      width: calc(var(--card-w) * .92 / var(--k));
-      height: 2.7rem;
-      border-radius: 50%;
-      background: radial-gradient(closest-side, rgba(19, 41, 69, .26), rgba(19, 41, 69, .09) 58%, rgba(19, 41, 69, 0));
-    }
-    .platform {
-      position: absolute;
-      left: calc(var(--card-w) / -2);
-      bottom: .65rem;
-      width: var(--card-w);
-      height: auto;
-      pointer-events: auto;
-    }
+    .world, .route { inset: 0; height: auto; }
     .space::before {
       content: "";
       position: absolute;
@@ -559,16 +544,25 @@ img { display: block; max-width: 100%; }
       background: radial-gradient(closest-side, rgba(242, 165, 44, .16), rgba(242, 165, 44, 0));
       pointer-events: none;
     }
+    .stations {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--cy) + var(--yc));
+      width: calc(var(--Wp) * .96 * var(--sc) + var(--card-w));
+      translate: -50% -50%;
+    }
+    .stations ul { display: flex; align-items: center; justify-content: space-between; width: auto; }
+    .station { width: var(--card-w); }
     .hint { display: block; }
     .scene-bar { margin-top: .2rem; }
   }
 }
-@media (min-width: 1100px) and (min-height: 580px) and (max-height: 820px) {
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 820px) {
   .intro { margin-top: .5rem; }
   .intro h1 { font-size: clamp(2rem, 1rem + 2vw, 2.75rem); }
   .intro p { margin-top: .35rem; font-size: 1rem; }
 }
-@media (min-width: 1100px) and (min-height: 580px) and (max-height: 740px) {
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 740px) {
   .masthead { padding-top: .35rem; }
   .intro { margin-top: 0; }
   .intro h1 { font-size: clamp(1.85rem, .9rem + 1.6vw, 2.35rem); }
@@ -579,6 +573,14 @@ img { display: block; max-width: 100%; }
   }
 }
 
+/* Senza funzioni trigonometriche CSS il parco non si può proiettare: restano logo e piattaforme. */
+@supports not (width: calc(1px * cos(0deg))) {
+  .space { padding-top: 0; }
+  .world, .route { display: none; }
+  .core { position: static; translate: none; width: fit-content; margin: 1.5rem auto; }
+  .plate { width: min(70vw, 20rem); }
+}
+
 /* ── Movimento ───────────────────────────────────────────── */
 @media (prefers-reduced-motion: no-preference) {
   .tiles { animation: tiles-out 260ms ease 1.32s both; }
@@ -586,44 +588,45 @@ img { display: block; max-width: 100%; }
   .tiles > .ray { animation-name: ray-in; animation-duration: 700ms; }
   .logo { animation: logo-in 660ms var(--ease-out) 760ms both; }
 
-  .pad { animation: ring-in 900ms var(--ease-out) 60ms both; }
-  .ring--inner { animation: ring-in 1000ms var(--ease-out) 200ms both; }
-  .ring--orbit { animation: ring-in 1100ms var(--ease-out) 300ms both; }
-  .tilt { animation: fade-in 1100ms ease 380ms both; }
-  .ring--outer { animation: ring-in 1200ms var(--ease-out) 420ms both; }
-  .ring--comet { animation: fade-in 900ms ease 1.1s both; }
-  .field { animation: fade-in 1400ms ease both; }
-
-  .ring-spin { animation: spin 64s linear infinite; }
-  .ring--inner .ring-spin { animation-duration: 38s; animation-direction: reverse; }
-  .ring--comet .ring-spin { animation-duration: 13s; }
-  .ring--tilted .ring-spin { animation-duration: 50s; }
-
-  .scene:is([data-paused], [data-offscreen]) .ring-spin { animation-play-state: paused; }
+  .ground { animation: fade-in 900ms ease both; }
+  .row { animation: row-rise 900ms var(--ease-out) var(--rd) both; }
+  .shade { animation: fade-in 900ms ease var(--rd) both; }
+  .row:nth-of-type(1), .shade:nth-of-type(1) { --rd: 260ms; }
+  .row:nth-of-type(2), .shade:nth-of-type(2) { --rd: 340ms; }
+  .row:nth-of-type(3), .shade:nth-of-type(3) { --rd: 410ms; }
+  .row:nth-of-type(4), .shade:nth-of-type(4) { --rd: 470ms; }
+  .row:nth-of-type(5), .shade:nth-of-type(5) { --rd: 520ms; }
+  /* Il tracciato si disegna dal punto in cui parte la luce, poi la luce lo percorre. */
+  .track path { stroke-dasharray: 6820; animation: draw 1.5s cubic-bezier(.65, 0, .35, 1) .8s both; }
+  /* Quando la luce passa nel corridoio, il filare si pulisce nella direzione in cui avanza.
+     Frazioni del giro: inizio e fine del passaggio lungo ogni filare (x da 80 a 920 su 6820 unità). */
+  /* Il ciclo parte già in corso (un giro prima): all'apertura i filari davanti sono puliti, quelli in fondo impolverati. */
+  .row::after { animation: var(--clean) var(--T) linear calc(var(--light-start) + (var(--cf) - 1) * var(--T)) infinite both; }
+  .row:nth-of-type(1) { --clean: clean-rl; --cf: .2405; }
+  .row:nth-of-type(2) { --clean: clean-lr; --cf: .3997; }
+  .row:nth-of-type(3) { --clean: clean-rl; --cf: .5469; }
+  .row:nth-of-type(4) { --clean: clean-lr; --cf: .6941; }
+  .row:nth-of-type(5) { --clean: clean-rl; --cf: .8413; }
+  .scene:is([data-paused], [data-offscreen]) .row::after { animation-play-state: paused; }
+  .beads span {
+    animation:
+      travel var(--T) linear calc(var(--light-start) + var(--i) * 40ms) infinite,
+      bead-in 500ms ease calc(var(--light-start) + var(--i) * 40ms) both;
+  }
   .platform { animation: rise-in 600ms var(--ease-out) var(--cd) both; }
   .platform:focus-visible { animation: none; }
+  .scene:is([data-paused], [data-offscreen]) .beads span { animation-play-state: paused; }
 
-  @media (min-width: 1100px) and (min-height: 580px) {
+  @media (min-width: 900px) and (min-height: 560px) {
     @supports (transform-style: preserve-3d) and (width: calc(1px * tan(atan2(1px, 1px)))) {
       html { scroll-behavior: smooth; }
-      .orbit-spin { animation: orbit-swing 2s var(--ease-out) both; }
-      .node-spin { animation: node-swing 2s var(--ease-out) both; }
-      .platform { animation: card-in 760ms var(--ease-out) var(--cd) both; }
-      .node-shadow { animation: fade-in 760ms ease var(--cd) both; }
-    }
-  }
-  /* L’orbita delle carte gira solo dove c’è un puntatore preciso: al tocco gli ingressi restano fermi. */
-  @media (min-width: 1100px) and (min-height: 580px) and (hover: hover) and (pointer: fine) {
-    @supports (transform-style: preserve-3d) and (width: calc(1px * tan(atan2(1px, 1px)))) {
-      .orbit-spin { animation: orbit-swing 2s var(--ease-out) both, orbit-turn 120s linear 2s infinite; }
-      .node-spin { animation: node-swing 2s var(--ease-out) both, node-turn 120s linear 2s infinite; }
-      .scene:is([data-paused], [data-offscreen]) :is(.orbit-spin, .node-spin) { animation-play-state: running, paused; }
-      .scene:is(:hover, :focus-within) :is(.orbit-spin, .node-spin) { animation-play-state: paused; }
+      .platform::before { animation: pass var(--T) linear calc(var(--light-start) + (var(--f) - .016) * var(--T)) infinite; }
+      .scene:is([data-paused], [data-offscreen]) .platform::before { animation-play-state: paused; }
     }
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tiles { display: none; }
+  .tiles, .beads, .row::after { display: none; }
   .motion-button { display: none; }
 }
 
@@ -646,18 +649,36 @@ img { display: block; max-width: 100%; }
   30% { opacity: 1; }
   to { opacity: 1; clip-path: inset(0 0 0 0); }
 }
-@keyframes ring-in {
-  from { opacity: 0; scale: .62; }
-  to { opacity: 1; scale: 1; }
+@keyframes row-rise {
+  from { opacity: 0; transform: rotateX(0deg); }
+  30% { opacity: 1; }
+  to { opacity: 1; transform: rotateX(calc(-1 * var(--row-tilt))); }
 }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; translate: 0 10px; } }
-@keyframes spin { to { rotate: 360deg; } }
-@keyframes orbit-swing { from { rotate: -64deg; } to { rotate: 0deg; } }
-@keyframes node-swing { from { rotate: 64deg; } to { rotate: 0deg; } }
-@keyframes orbit-turn { from { rotate: 0deg; } to { rotate: 360deg; } }
-@keyframes node-turn { from { rotate: 0deg; } to { rotate: -360deg; } }
-@keyframes card-in {
-  from { opacity: 0; translate: 0 22px; }
-  to { opacity: 1; translate: 0 0; }
+@keyframes draw { from { stroke-dashoffset: 6820; } to { stroke-dashoffset: 0; } }
+/* 12,32 % del giro = il tempo in cui la testa della luce attraversa un filare. */
+@keyframes clean-lr {
+  0% { clip-path: inset(0 0 0 0); opacity: 1; }
+  12.32% { clip-path: inset(0 0 0 100%); opacity: 1; }
+  12.33% { clip-path: inset(0 0 0 100%); opacity: 0; }
+  12.34% { clip-path: inset(0 0 0 0); opacity: 0; }
+  45% { opacity: 0; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes clean-rl {
+  0% { clip-path: inset(0 0 0 0); opacity: 1; }
+  12.32% { clip-path: inset(0 100% 0 0); opacity: 1; }
+  12.33% { clip-path: inset(0 100% 0 0); opacity: 0; }
+  12.34% { clip-path: inset(0 0 0 0); opacity: 0; }
+  45% { opacity: 0; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes bead-in { from { opacity: 0; } to { opacity: var(--o); } }
+@keyframes pass {
+  0% { opacity: 0; }
+  1.6% { opacity: 1; }
+  6% { opacity: 0; }
+  100% { opacity: 0; }
 }
