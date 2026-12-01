@@ -7,7 +7,7 @@ const avvisoRete=document.getElementById('senza-rete');
 const finestraApp=window.matchMedia('(display-mode: standalone)');
 let propostaApp=null, installata=false;
 function mostraInstallazione(){
-  pannelloApp.hidden=installata || finestraApp.matches;
+  pannelloApp.hidden=SIMULAZIONE_CABINA || installata || finestraApp.matches;
   bottoneApp.hidden=!propostaApp;
   guidaApp.hidden=Boolean(propostaApp);
 }

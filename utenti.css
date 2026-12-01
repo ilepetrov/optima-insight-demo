@@ -1,0 +1,43 @@
+.people .topbar { flex-wrap: wrap; }
+.people-heading { margin-block: 0 22px; }
+.people-heading h1 { font-size: 2rem; margin: 0 0 5px; }
+.people-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 365px); gap: 16px; align-items: start; }
+.people-directory, .people-editor { padding: 20px; }
+.people-directory table { width: 100%; border-collapse: collapse; margin-top: 12px; text-align: left; }
+.people-directory th { font-size: .78rem; color: var(--muted); font-weight: 600; }
+.people-directory :is(td, th) { padding: 10px 9px; border-bottom: 1px solid var(--line); }
+.people-directory :is(td, th):first-child { padding-left: 0; overflow-wrap: anywhere; }
+.people-directory tr:last-child td { border-bottom: 0; }
+.people-directory td small { display: block; color: var(--muted); }
+.people-member { color: var(--blue); font-weight: 620; border: 0; padding: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.people-member[aria-pressed="true"] { color: var(--green); }
+.people-state { font-size: .82rem; color: var(--muted); }
+.people-state[data-state="active"] { color: var(--green); }
+.people-state[data-state="pending"] { color: var(--amber); }
+.people-editor form { display: grid; gap: 7px; margin-top: 14px; }
+.people-editor :is(input:not([type="checkbox"]), select) {
+  font: inherit; min-width: 0; width: 100%; min-height: 42px; padding: 7px 9px; background: #0d1923; border: 1px solid var(--line);
+  color: var(--text); border-radius: 7px;
+}
+.people-editor select:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.people-editor label:not(.access-check) { margin-top: 5px; }
+.people-editor :is(#role-detail, .people-invite p) { font-size: .86rem; color: var(--muted); }
+.people-editor .access-check { display: flex; gap: 7px; align-items: center; margin-block: 4px; min-height: 32px; }
+.people input[type="checkbox"] { accent-color: var(--green); }
+.people-primary { background: var(--green); color: #10241b; border: 1px solid transparent; padding: 8px 13px; min-height: 40px; border-radius: 7px; font-weight: 660; }
+.people-primary:hover:not(:disabled) { background: #b9f3cd; }
+.people-editor #save-member { justify-self: start; margin-top: 6px; }
+.people-invite { margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--line); }
+.people-invite h3 { font-size: .98rem; margin: 0 0 5px; }
+.people-invite button, #invite-result, #invite-result input { margin-top: 9px; }
+.people #admin-login-status, .people #admin-feedback, .people #activation-status { margin-top: 10px; color: var(--amber); }
+.people #destinations { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; }
+@media (max-width: 750px) {
+  .people-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 479px) {
+  .people-directory, .people-editor { padding: 13px; }
+  .people-directory :is(th, td) { padding-inline: 5px; font-size: .81rem; }
+  .people-directory td:last-child { min-width: 66px; }
+  .people-heading h1 { font-size: 1.65rem; }
+}

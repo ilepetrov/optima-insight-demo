@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f3f6f3">
+  <script src="./solaroak-tema.js" data-surface="performance"></script>
+  <title>Solar OAK Performance</title>
+  <link rel="icon" href="./icone/solar-oak-ufficiale.png">
+  <link rel="stylesheet" href="./performance.css">
+  <link rel="stylesheet" href="./fossano-anno.css">
+  <link rel="stylesheet" href="./solaroak-ui.css">
+  <script src="./performance-config.js" defer></script>
+  <script src="./orologio-turno.js" defer></script>
+  <script src="./performance-dati.js" defer></script>
+  <script src="./tempo-fossano.js" defer></script>
+  <script src="./fossano-anno.js" defer></script>
+  <script src="./fossano-periodo.js" defer></script>
+  <script src="./fossano-verifica.js" defer></script>
+  <script src="./fossano-quadri.js" defer></script>
+  <script src="./performance.js" defer></script>
+</head>
+<body class="performance">
+  <header class="topbar">
+    <a class="brand" href="/ecosistema" aria-label="Ecosistema Solar OAK">
+      <img src="./icone/solar-oak-ufficiale.png" width="35" height="35" alt="">
+      <span><b>Solar OAK</b><small>Performance</small></span>
+    </a>
+    <div class="top-actions">
+      <div class="theme-choice"><label for="theme">Tema</label><select id="theme" data-solaroak-theme><option value="light">Chiaro</option><option value="dark">Scuro</option></select></div>
+      <a id="cabina-link" href="/cabina_di_regia?modalita=pilota" hidden>Cabina di Regia</a>
+      <a id="cliente-link" href="/portale-cliente" hidden>Portale Cliente</a>
+      <a id="utenti-link" href="/utenti" hidden>Utenti e permessi</a>
+      <button id="esci" type="button" class="secondary" hidden>Esci</button>
+    </div>
+  </header>
+  <main>
+    <section id="accesso" class="login panel">
+      <p class="eyebrow">Analisi interna</p>
+      <h1>Solar OAK Performance</h1>
+      <p id="login-context">Accedi con il tuo profilo Solar OAK per consultare il rendimento di Fossano.</p>
+      <form id="login-form" method="post">
+        <label for="email">Email</label>
+        <input id="email" type="email" required autocomplete="username">
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password">
+        <p id="login-status" role="alert" hidden></p>
+        <button id="entra" type="submit" disabled>Entra</button>
+      </form>
+      <a href="./recupero_accesso.html">Password dimenticata?</a>
+    </section>
+    <div id="anno-fossano" hidden></div>
+    <div id="analisi" hidden>
+      <header class="masthead">
+        <div>
+          <p class="eyebrow" id="parco">Parco dimostrativo</p>
+          <h1>Solar OAK Performance</h1>
+          <p id="turno" class="muted"></p>
+        </div>
+        <div class="period">
+          <span class="source-label">Dati simulati</span>
+          <div id="scope-buttons" class="scope-buttons" role="group" aria-label="Finestra di analisi" hidden>
+            <button type="button" data-scope="cabina">Istante della Cabina</button>
+            <button type="button" data-scope="end">Turno completato</button>
+          </div>
+          <p id="active-time"></p>
+        </div>
+      </header>
+      <nav id="menu" aria-label="Sezioni Performance">
+        <button type="button" data-page="rendimento">Rendimento</button>
+        <button type="button" data-page="perdite">Perdite</button>
+        <button type="button" data-page="interventi" aria-current="page">Interventi</button>
+        <button type="button" data-page="qualita">Qualità dei dati</button>
+      </nav>
+      <section class="kpis" aria-label="Indicatori energetici">
+        <article class="panel"><h2>Energia attesa</h2><strong id="kpi-expected"></strong><p>Con il meteo del turno</p></article>
+        <article class="panel"><h2>Energia immessa</h2><strong id="kpi-energy"></strong><p>Dal contatore simulato</p></article>
+        <article class="panel"><h2>Scostamento</h2><strong id="kpi-gap"></strong><p>Atteso meno immesso</p></article>
+        <article class="panel highlight"><h2>Recupero RoboClean</h2><strong id="kpi-recovery"></strong><p id="kpi-recovery-note"></p></article>
+      </section>
+
+      <section data-screen="interventi" class="interventions">
+        <article class="panel box intervention">
+          <header><div><p class="eyebrow" id="case-ref"></p><h2>Verifica pulizia RoboClean</h2></div><span id="case-state" class="state"></span></header>
+          <p id="case-reason" class="muted"></p>
+          <div class="outcome-row">
+            <div><span>Recupero nella verifica</span><strong id="proof-energy"></strong></div>
+            <div><span>Variazione normalizzata</span><strong id="proof-gain"></strong></div>
+          </div>
+          <p id="proof-context" class="muted"></p>
+          <table class="comparison">
+            <thead><tr><th scope="col">Resa normalizzata</th><th scope="col">Prima</th><th scope="col">Dopo</th></tr></thead>
+            <tbody id="comparison"></tbody>
+          </table>
+        </article>
+        <article class="panel box">
+          <header><div><h2>Perdite del turno</h2><p class="muted">Sul perimetro di tutto il parco</p></div></header>
+          <div id="loss-mini"></div>
+          <button type="button" class="secondary" data-show="perdite">Vedi il bilancio</button>
+        </article>
+        <article class="panel box">
+          <header><h2>Registro dell’intervento</h2></header>
+          <ol id="eventi" class="timeline"></ol>
+        </article>
+        <article class="panel box">
+          <header><h2>Rapporti RoboClean</h2></header>
+          <div id="rapporti"></div>
+        </article>
+      </section>
+
+      <section data-screen="rendimento" hidden>
+        <article class="panel box">
+          <header><div><h2>Produzione nel turno</h2><p class="muted" id="chart-range"></p></div></header>
+          <div class="chart-legend"><span>Attesa con il meteo</span><span>Immessa</span></div>
+          <canvas id="produzione" role="img" aria-label="Potenza in megawatt, attesa e immessa nel periodo selezionato"></canvas>
+        </article>
+      </section>
+
+      <section data-screen="perdite" class="detail" hidden>
+        <article class="panel box">
+          <header><div><h2>Bilancio delle perdite</h2><p class="muted" id="loss-range"></p></div></header>
+          <div id="loss-full"></div>
+          <dl class="ledger" id="ledger"></dl>
+        </article>
+        <article class="panel box">
+          <header><h2>Come si attribuiscono le perdite</h2></header>
+          <p class="muted">Le nuvole entrano nella produzione attesa. Il modello ripartisce lo scostamento in sporco, derating dell’inverter, limite di rete e residuo.</p>
+          <p class="muted">Il recupero della pulizia riguarda i soli filari trattati nella finestra di verifica.</p>
+        </article>
+      </section>
+
+      <section data-screen="qualita" class="detail" hidden>
+        <article class="panel box">
+          <header><div><h2>Copertura e origine</h2><p class="muted" id="quality-range"></p></div></header>
+          <dl class="ledger" id="quality"></dl>
+        </article>
+        <article class="panel box">
+          <header><h2>Confronto prima e dopo</h2></header>
+          <p class="muted">I 4 filari di controllo del settore C sono stati lasciati intatti. La variazione dei trattati viene corretta per eventuali cambiamenti del controllo.</p>
+          <p class="muted" id="quality-window"></p>
+        </article>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

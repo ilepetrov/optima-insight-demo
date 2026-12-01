@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Utenti e permessi · Solar OAK</title>
+  <link rel="icon" href="/icone/solar-oak-ufficiale.png">
+  <link rel="stylesheet" href="/performance.css">
+  <link rel="stylesheet" href="/utenti.css">
+  <script src="/performance-config.js" defer></script>
+  <script src="/utenti.js" defer></script>
+</head>
+<body class="people">
+  <header class="topbar">
+    <a class="brand" href="/ecosistema">
+      <img src="/icone/solar-oak-ufficiale.png" width="35" height="35" alt="">
+      <span><b>Solar OAK</b><small>Ecosistema</small></span>
+    </a>
+    <div class="top-actions">
+      <a href="/cabina_di_regia?modalita=pilota">Area pilota</a>
+      <button id="admin-exit" type="button" class="secondary" hidden>Esci</button>
+    </div>
+  </header>
+  <main>
+    <section id="admin-login" class="login panel" aria-labelledby="login-title">
+      <h1 id="login-title">Utenti e permessi</h1>
+      <p>Accedi con un account amministratore Solar OAK.</p>
+      <form id="admin-login-form" method="post">
+        <label for="admin-email">Email</label>
+        <input id="admin-email" type="email" autocomplete="username" maxlength="254" required>
+        <label for="admin-password">Password</label>
+        <input id="admin-password" type="password" autocomplete="current-password" required>
+        <p id="admin-login-status" role="status" hidden></p>
+        <button id="admin-enter" type="submit" disabled>Entra</button>
+      </form>
+      <a href="/recupero_accesso.html">Password dimenticata?</a>
+    </section>
+
+    <div id="admin-area" hidden>
+      <header class="people-heading masthead">
+        <div>
+          <h1>Utenti e permessi</h1>
+          <p class="muted">Fossano (CN) · Area pilota</p>
+        </div>
+        <button id="new-person" type="button" class="people-primary">Aggiungi persona</button>
+      </header>
+      <div class="people-grid">
+        <section class="panel people-directory" aria-labelledby="directory-heading">
+          <h2 id="directory-heading">Persone abilitate</h2>
+          <table>
+            <thead><tr><th scope="col">Persona</th><th scope="col">Ruolo</th><th scope="col">Stato</th></tr></thead>
+            <tbody id="member-list"></tbody>
+          </table>
+        </section>
+        <section class="panel people-editor" aria-labelledby="editor-heading">
+          <h2 id="editor-heading">Aggiungi persona</h2>
+          <form id="member-form" method="post">
+            <label for="member-name">Nome e cognome</label>
+            <input id="member-name" type="text" maxlength="120" autocomplete="off" required>
+            <label for="member-email">Email</label>
+            <input id="member-email" type="email" maxlength="254" autocomplete="off" required>
+            <label for="member-role">Ruolo</label>
+            <select id="member-role" aria-describedby="role-detail" required>
+              <option value="" disabled selected>Seleziona un ruolo</option>
+              <option value="operator">Operatore</option>
+              <option value="analyst">Analista</option>
+              <option value="client">Cliente</option>
+              <option value="admin">Amministratore</option>
+            </select>
+            <p id="role-detail" class="muted"></p>
+            <label class="access-check" id="active-row" hidden>
+              <input id="member-active" type="checkbox" checked>
+              Accesso attivo
+            </label>
+            <button id="save-member" type="submit" class="people-primary">Aggiungi persona</button>
+          </form>
+          <div class="people-invite" id="invite-area" hidden>
+            <h3>Invito personale</h3>
+            <p>Genera il link di attivazione e condividilo con la persona indicata.</p>
+            <button id="generate-invite" type="button" class="secondary">Genera link d’invito</button>
+            <div id="invite-result" hidden>
+              <label for="invite-link">Link da condividere</label>
+              <input id="invite-link" readonly spellcheck="false">
+              <button id="copy-invite" type="button" class="secondary">Copia link</button>
+            </div>
+          </div>
+          <p id="admin-feedback" role="status" hidden></p>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

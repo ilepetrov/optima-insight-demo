@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="map" viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Z M9 4v13.5 M15 6.5V20"/></symbol>
+  <symbol id="energy" viewBox="0 0 24 24"><path d="m13.5 2.5-8 11h6l-1 8 8-11h-6l1-8Z"/></symbol>
+  <symbol id="ticket" viewBox="0 0 24 24"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1Z M9 9h6m-6 3h4m-4 3h6"/></symbol>
+  <symbol id="robot" viewBox="0 0 24 24"><path d="M5 11h14l2 6H3l2-6Zm3 0 2-4h4l2 4M3 17l1 2h16l1-2M7 17v2m5-2v2m5-2v2M6.5 14h2m7 0h2"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-4 3 2 5-6m-3 0h3v3"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M8 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-2M9 4h6a1 1 0 0 1 1 1v2H8V5a1 1 0 0 1 1-1Zm-1 9 2.5 2.5L16 10"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+  <symbol id="history" viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 0 6m0-9v3h3m5-2v5l3 2"/></symbol>
+</svg>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Attiva accesso · Solar OAK</title>
+  <link rel="icon" href="/icone/solar-oak-ufficiale.png">
+  <link rel="stylesheet" href="/performance.css">
+  <link rel="stylesheet" href="/utenti.css">
+  <script src="/performance-config.js" defer></script>
+  <script src="/attiva-accesso.js" defer></script>
+</head>
+<body class="people">
+  <header class="topbar">
+    <a class="brand" href="/ecosistema">
+      <img src="/icone/solar-oak-ufficiale.png" width="35" height="35" alt="">
+      <span><b>Solar OAK</b><small>Ecosistema</small></span>
+    </a>
+  </header>
+  <main>
+    <section class="login panel" aria-labelledby="activation-title">
+      <h1 id="activation-title">Attiva il tuo accesso</h1>
+      <p id="activation-context">Apri il link personale ricevuto dall’amministratore Solar OAK.</p>
+      <form id="activation-form" method="post" hidden>
+        <label for="new-password">Scegli una password</label>
+        <input id="new-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+        <label for="confirm-password">Ripeti la password</label>
+        <input id="confirm-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+        <button id="activate" type="submit" disabled>Attiva account</button>
+      </form>
+      <p id="activation-status" role="status" hidden></p>
+      <nav id="destinations" aria-label="Piattaforme disponibili" hidden></nav>
+    </section>
+  </main>
+</body>
+</html>

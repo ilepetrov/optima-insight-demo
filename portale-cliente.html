@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f3f6f3">
+  <script src="./solaroak-tema.js" data-surface="portale"></script>
+  <title>Portale Cliente · Solar OAK</title>
+  <link rel="icon" href="./icone/solar-oak-ufficiale.png">
+  <link rel="stylesheet" href="./performance.css">
+  <link rel="stylesheet" href="./portale-cliente.css">
+  <link rel="stylesheet" href="./fossano-anno.css">
+  <link rel="stylesheet" href="./solaroak-ui.css">
+  <script src="./performance-config.js" defer></script>
+  <script src="./orologio-turno.js" defer></script>
+  <script src="./performance-dati.js" defer></script>
+  <script src="./tempo-fossano.js" defer></script>
+  <script src="./fossano-anno.js" defer></script>
+  <script src="./fossano-periodo.js" defer></script>
+  <script src="./fossano-verifica.js" defer></script>
+  <script src="./fossano-quadri.js" defer></script>
+  <script src="./portale-cliente.js" defer></script>
+</head>
+<body class="cliente">
+  <header class="topbar">
+    <a class="brand" href="/ecosistema" aria-label="Ecosistema Solar OAK">
+      <img src="./icone/solar-oak-ufficiale.png" width="35" height="35" alt="">
+      <span><b>Solar OAK</b><small>Portale Cliente</small></span>
+    </a>
+    <div class="top-actions">
+      <div class="theme-choice"><label for="theme">Tema</label><select id="theme" data-solaroak-theme><option value="light">Chiaro</option><option value="dark">Scuro</option></select></div>
+      <a id="utenti-link" href="/utenti" hidden>Utenti e permessi</a>
+      <button id="esci" type="button" class="secondary" hidden>Esci</button>
+    </div>
+  </header>
+  <main>
+    <p id="caricamento" class="muted" role="status">Caricamento del portale…</p>
+    <section id="accesso" class="login panel" hidden>
+      <p class="eyebrow">Accesso cliente</p>
+      <h1>Il tuo parco solare</h1>
+      <p>Accedi con l’account Solar OAK abilitato al tuo impianto.</p>
+      <form id="account-form" method="post">
+        <label for="account-email">Email</label>
+        <input id="account-email" type="email" autocomplete="username" maxlength="254" required>
+        <label for="account-password">Password</label>
+        <input id="account-password" type="password" autocomplete="current-password" required>
+        <button type="submit" id="account-entra" disabled>Entra nel portale</button>
+      </form>
+      <p id="login-status" role="alert" hidden></p>
+      <a href="./recupero_accesso.html">Password dimenticata?</a>
+    </section>
+    <p id="portal-notice" role="alert" hidden></p>
+    <div id="anno-fossano" hidden></div>
+    <div id="parco" hidden>
+      <header class="masthead">
+        <div>
+          <p id="site-label" class="eyebrow"></p>
+          <h1 id="site-title"></h1>
+          <p id="period" class="muted"></p>
+        </div>
+        <div class="period">
+          <span class="source-label">Dati simulati</span>
+          <button id="turno-completo" class="secondary" type="button" hidden>Vedi tutto il turno</button>
+          <p id="active-time"></p>
+        </div>
+      </header>
+      <nav class="portal-nav" aria-label="Il tuo parco">
+        <a href="#produzione-sezione">Produzione</a>
+        <a href="#interventi-sezione">Interventi RoboClean</a>
+        <a href="#recupero-sezione">Recupero</a>
+      </nav>
+      <section class="kpis" aria-label="Indicatori del parco">
+        <article class="panel"><h2>Energia immessa</h2><strong id="energia-kpi"></strong><p>Nel periodo selezionato</p></article>
+        <article class="panel"><h2>Interventi completati</h2><strong id="lavori-kpi"></strong><p id="lavori-note"></p></article>
+        <article class="panel highlight"><h2>Energia recuperata</h2><strong id="recupero-kpi"></strong><p id="recupero-note"></p></article>
+      </section>
+      <section class="panel box" id="produzione-sezione">
+        <header><div><h2>Produzione</h2><p class="muted">Potenza immessa in rete nel periodo, espressa in MW</p></div></header>
+        <canvas id="produzione" role="img" aria-label="Andamento della potenza immessa del parco nel periodo selezionato"></canvas>
+        <p id="data-missing" class="muted" hidden>Serie di produzione in attesa.</p>
+      </section>
+      <div class="portal-detail">
+        <section class="panel box" id="interventi-sezione">
+          <header><h2>Interventi RoboClean</h2></header>
+          <div id="lavori"></div>
+        </section>
+        <section class="panel box" id="recupero-sezione">
+          <header><h2>Recupero di rendimento</h2><span class="state" id="recovery-state"></span></header>
+          <div class="outcome-row">
+            <div><span>Energia recuperata</span><strong id="recovery-kwh"></strong></div>
+            <div><span>Variazione della resa</span><strong id="recovery-pp"></strong></div>
+          </div>
+          <p id="recovery-explanation" class="muted"></p>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
