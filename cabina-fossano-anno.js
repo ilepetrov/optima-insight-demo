@@ -1,0 +1,158 @@
+(() => {
+  const api = window.SolarOakAnno;
+  const { sites, homes } = window.SolarOakDemo;
+  const names = ['RoboClean 01', 'RoboClean 02'];
+  const phases = { TRANSFER: 'Trasferimento', DEPLOY: 'Preparazione', CLEAN: 'Pulizia', RETRACT: 'Ritiro',
+    RIENTRO: 'Rientro', RIFORNIMENTO: 'Rifornimento', STOW: 'Fermo', EMERGENZA: 'Emergenza' };
+
+  function operations(view) {
+    const { sample, day, calendar, jobs, faults } = view;
+    const end = Math.min(view.ledgerTime, day.end - 1);
+    const job = jobs.findLast(item => item.stage.status !== 'Chiuso') || view.lastProof;
+    const cases = jobs.map(item => ({ id: item.id, label: 'Perdita da sporco', area: sites[item.sector].id,
+      owner: 'Cabina', priority: 2, status: item.stage.status, changed: item.stage.at, reason: item.stage.reason }));
+    for (const fault of faults) cases.push({ id: fault.id, label: 'Riduzione di potenza inverter', area: sites[fault.sector].id,
+      owner: 'O&M', priority: 3, status: fault.end <= end ? 'Chiuso' : 'In gestione', changed: fault.end <= end ? fault.end : fault.at,
+      reason: fault.end <= end ? 'Potenza disponibile ripristinata.' : 'Verifica e ripristino affidati al manutentore.' });
+    const events = jobs.flatMap(item => item.stages.filter(stage => stage.at <= end).map(stage => ({
+      minute: stage.at, title: stage.status, detail: stage.reason, actor: 'Cabina', ticket: item.id, missionId: item.mission,
+      sector: sites[item.sector].id, rows: stage.rows, source: 'Gemello digitale di Fossano (simulazione)',
+    })));
+    for (const fault of faults) {
+      const trace = { ticket: fault.id, sector: sites[fault.sector].id, source: 'Gemello digitale di Fossano (simulazione)' };
+      events.push({ ...trace, minute: fault.at, title: 'Potenza inverter ridotta', detail: 'La Cabina ha assegnato il ticket al manutentore.', actor: 'Cabina' });
+      if (fault.end <= end) events.push({ ...trace, minute: fault.end, title: 'Ripristino inverter', detail: 'Ripristinata la potenza disponibile.', actor: 'Manutentore (O&M)' });
+    }
+    const reports = jobs.flatMap(item => {
+      const ids = { missionId: item.mission, ticketId: item.id, sector: sites[item.sector].id, kind: 'clean' };
+      if (item.board) return item.board.reports.filter(report => report.endedAt <= end)
+        .map(({ reportId, unitId, rows, rowIds, missionKwh, battery, endedAt, outcome }) =>
+          ({ ...ids, reportId, unitId, rows, rowIds, missionKwh, battery, minute: endedAt, outcome }));
+      if (item.complete === null || item.complete > end) return [];
+      return names.map((unitId, i) => ({ ...ids, unitId, rows: 8,
+        rowIds: sites[item.sector].rows.slice(i * 8, (i + 1) * 8).map(row => row.id),
+        missionKwh: 4.6, battery: item.reportBattery[i], minute: item.complete }));
+    });
+    for (const report of reports) {
+      events.push({
+        type: 'report', minute: report.minute, title: 'Rapporto di ' + report.unitId,
+        detail: (report.outcome && report.outcome !== 'completata' ? 'Missione parziale.' : 'Missione conclusa.')
+          + (report.rowIds.length ? ' Filari registrati: ' + report.rowIds.join(', ') + '.' : ''),
+        actor: report.unitId, ticket: report.ticketId, missionId: report.missionId, sector: report.sector, rows: report.rows,
+        source: report.reportId ? 'Software di bordo (simulazione)' : 'Gemello digitale di Fossano (simulazione)',
+      });
+    }
+    events.sort((left, right) => left.minute - right.minute);
+    const chosen = job ? sites[job.sector] : null;
+    const finished = job?.verifiedAt != null && job.verifiedAt <= end;
+    const expected = sample.expected / 250000;
+    const exported = sample.export / 250000;
+    const signals = sites.map((site, i) => ({ id: site.id, inverter: site.inverter, expected: expected / sites.length,
+      ac: sample.missing === i ? null : sample.inverters[i] / 250000, alarm: sample.alarm === i,
+      quality: sample.missing === i ? 'missing' : 'fresh' }));
+    return {
+      annual: view, job, cases, events, reports, turn: day.start, lastSample: view.ledgerTime, energy: view.today.export / 1000000,
+      cleaned: new Set(job?.board ? job.board.rows.filter(row => row.at <= end).map(row => row.id)
+        : chosen?.rows.slice(0, job.stage.rows).map(row => row.id) || []),
+      control: new Set(chosen?.rows.slice(16).map(row => row.id) || []),
+      power: { expected, exported, signals, restricted: sample.losses[2] > 0, curtailedMw: sample.losses[2] / 250000 },
+      weather: { poa: sample.poa, air: sample.air, gust: sample.gust, module: sample.air + sample.poa * .024,
+        rain: sample.rain, limit: sample.cap / 250000 },
+      history: day.samples.slice(0, view.count + 1).map((row, i) => ({ minute: day.start + i * calendar.quarter,
+        expected: row.expected / 250000, exported: row.export / 250000 })),
+      counts: { observed: view.count, gaps: day.samples.slice(0, view.count).filter(row => row.missing !== -1).length },
+      productionFreshness: (sample.missing === -1 ? '5' : '4') + ' / 5',
+      evidence: { before: job?.before, after: finished ? job.after : null, gain: finished ? job.gain : null,
+        confirmed: finished, recoveredKwh: finished ? job.verificationWh / 1000 : null,
+        verifiedMinutes: finished ? 30 : 0, beforeMinutes: job ? 30 : 0,
+        reported: job?.board ? reports.filter(report => report.missionId === job.mission).reduce((total, report) => total + report.rows, 0)
+          : reports.length ? 16 : 0 },
+    };
+  }
+
+  function source(connection) {
+    let last, state;
+    return {
+      mode: 'simulazione', annual: true,
+      read(now) {
+        const view = connection.frame(now);
+        const key = view.day.date + '/' + view.count;
+        if (key !== last) { state = operations(view); last = key; }
+        const { sample, calendar, day } = view;
+        const slot = Math.min(view.count, day.samples.length - 1);
+        const frac = Math.max(0, Math.min(1, (view.at - day.start) / calendar.quarter - slot));
+        const active = view.jobs.find(item => sample.job === item.order);
+        const working = sample.working;
+        const fleet = homes.map(([baseX, baseY], i) => {
+          const report = state.reports.findLast(item => item.unitId === names[i]);
+          const received = active?.board?.reports[i];
+          const reading = received?.telemetry.findLast(point => point.at <= view.at);
+          if (reading) {
+            const arrived = received.endedAt <= view.at;
+            return { id: names[i], x: reading.x, y: reading.y, row: arrived ? undefined : reading.row,
+              phase: arrived ? (received.outcome === 'completata' ? 'In base' : 'Missione interrotta') : phases[reading.mode] || reading.mode,
+              battery: reading.battery, missionId: active.mission, mode: 'Software di bordo in simulazione',
+              used: arrived ? received.missionKwh : null, report };
+          }
+          const row = working && active ? sites[active.sector].rows[i * 8 + sample.pairs] : null;
+          const status = active?.stage.status;
+          const phase = row ? 'Pulizia' : status?.startsWith('Sospeso') ? status : 'In base';
+          const x = row ? row.a[0] + (row.b[0] - row.a[0]) * (sample.pairs % 2 ? 1 - frac : frac) : baseX;
+          return { id: names[i], x, y: row ? row.a[1] : baseY, phase, row: row?.id, missionId: active?.mission,
+            battery: Math.min(100, sample.battery[i] + frac * (working ? -2.3 : 1.8)),
+            mode: row ? 'Pulizia a secco' : 'Sosta', used: active ? sample.pairs * .575 : 0,
+            report };
+        });
+        return { ...state, annual: view, fleet };
+      },
+    };
+  }
+
+  async function open({ token, onError } = {}) {
+    const selection = new URLSearchParams(location.search);
+    const replay = window.SolarOakTempoFossano.playbackOf(selection);
+    const date = replay ? null : selection.get('giorno');
+    const connection = await api.connect(async (day, signal) => {
+      const params = new URLSearchParams();
+      if (token) params.set('pilota', '1');
+      if (replay) params.set('collaudo', replay);
+      if (day) params.set('giorno', day);
+      const ticket = new URLSearchParams(location.search).get('ticket');
+      if (ticket) params.set('ticket', ticket);
+      const response = await fetch('/.netlify/functions/cabina-anno?' + params, {
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+        signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw Object.assign(new Error(data.error || 'Impossibile caricare il calendario di Fossano.'), { status: response.status });
+      }
+      return response.json();
+    }, date, onError);
+    async function operate(resource, ticket, change, signal, filters) {
+      const params = new URLSearchParams({ [resource]: '1', ...filters });
+      if (ticket) params.set('ticket', ticket);
+      if (replay) params.set('collaudo', replay);
+      const response = await fetch('/.netlify/functions/cabina-anno?' + params, {
+        method: change ? 'POST' : 'GET',
+        headers: { Authorization: 'Bearer ' + token, ...(change ? { 'Content-Type': 'application/json' } : {}) },
+        body: change ? JSON.stringify(change) : undefined,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(11000)]),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Object.assign(new Error(data.error || 'Gestione ticket temporaneamente non disponibile.'), { status: response.status });
+      return data;
+    }
+    const work = token && !replay ? {
+      request: (...args) => operate('gestione', ...args),
+      plan: (...args) => operate('piano', ...args),
+      refresh: connection.refresh,
+    } : null;
+    const handover = token && replay !== 'cl06' ? (change, signal) => operate('consegne', null, change, signal) : null;
+    const trials = work && ((change, signal, filters) => operate('banco', null, change, signal, filters));
+    const period = work && ((filters, signal) => operate('periodo', null, null, signal, filters));
+    return { ...source(connection), access: connection.frame().payload.access, stop: connection.stop, work, handover, trials, period };
+  }
+
+  window.SolarOakCabinaAnno = { open };
+})();

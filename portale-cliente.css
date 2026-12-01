@@ -1,0 +1,20 @@
+.cliente .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cliente .portal-nav { display: flex; gap: 7px 18px; flex-wrap: wrap; margin: 0 0 14px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.cliente .portal-nav a { text-decoration: none; color: var(--text); font-size: .86rem; padding: 4px 3px; }
+.cliente .portal-nav a:hover { color: var(--green); text-decoration: underline; }
+.cliente .portal-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+.cliente #produzione { height: clamp(215px, 35vh, 350px); }
+.cliente .work-header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.cliente .work-header b { font-size: .96rem; }
+.cliente .work-date { margin-top: 5px; }
+.cliente #portal-notice { color: var(--amber); margin-bottom: 10px; }
+.cliente .login details { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.cliente .login summary { color: var(--muted); cursor: pointer; }
+.cliente .login details form { margin-top: 12px; }
+.cliente .box { scroll-margin-top: 12px; }
+@media (max-width: 640px) {
+  .cliente .kpis, .cliente .portal-detail { grid-template-columns: minmax(0, 1fr); }
+  .cliente .kpis article { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .cliente .kpis strong { grid-column: 2; grid-row: 1 / span 2; margin-left: 8px; }
+  .cliente .kpis p { grid-column: 1; }
+}
