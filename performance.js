@@ -41,6 +41,7 @@
     el('cliente-link').hidden = true;
     el('cabina-link').hidden = el('utenti-link').hidden = true;
     el('esci').hidden = true;
+    el('exit-status').hidden = true;
     notice(message);
   }
 
@@ -125,7 +126,22 @@
     }
   });
 
-  el('esci').addEventListener('click', () => showLogin(''));
+  el('esci').addEventListener('click', async () => {
+    const button = el('esci'), status = el('exit-status');
+    if (button.disabled) return;
+    button.disabled = true;
+    status.hidden = true;
+    try {
+      await project.logout();
+      showLogin('');
+    } catch (error) {
+      status.textContent = error.message;
+      status.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  project.onLogout(() => showLogin('Sei uscito da un’altra scheda.'));
 
   function show(page) {
     section = page;

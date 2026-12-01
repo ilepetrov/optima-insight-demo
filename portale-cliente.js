@@ -13,7 +13,6 @@
   const one = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const three = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   let view, timeline, followTimer, annualConnection, unmountAnnual, annualGeneration = 0;
-  const logoutKey = 'solar-oak:portale:uscita';
 
   function access(message = '') {
     annualGeneration++;
@@ -202,18 +201,16 @@
   });
   el('esci').addEventListener('click', async () => {
     try {
-      await request('', { action: 'logout' });
-      project.forgetSession();
-      try { localStorage.setItem(logoutKey, String(Date.now())); } catch { /* il server invalida comunque la sessione */ }
+      await project.logout();
       location.reload();
-    } catch {
-      put('portal-notice', 'Uscita temporaneamente non disponibile. Riprova.');
+    } catch (error) {
+      put('portal-notice', error.message);
       el('portal-notice').hidden = false;
     }
   });
   addEventListener('resize', drawProduction);
   addEventListener('solaroak-tema', drawProduction);
-  addEventListener('storage', event => { if (event.key === logoutKey) access(); });
+  project.onLogout(() => access('Sei uscito da un’altra scheda.'));
   addEventListener('pageshow', event => {
     if (event.persisted) {
       if (annualConnection) annualConnection.refresh();

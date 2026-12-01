@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UuI79auyqSmGFBcqUGx9ukS4ufLCVvX2bsEHJjD1YNI='; style-src 'sha256-ppwYBOY7ELH/6ZBFx7R4TSZ/5HGM5An+BMQHtikxZ5g='; connect-src https://uabfeprwlyqossbtcfcl.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+/WLqI/NvFd5JUFxe2jY7JJsdWJPV4C4EDKjMMmGfgw='; style-src 'sha256-ppwYBOY7ELH/6ZBFx7R4TSZ/5HGM5An+BMQHtikxZ5g='; connect-src https://uabfeprwlyqossbtcfcl.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Solar Oak · Recupera accesso</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0f14;color:#e6edf3;font:16px/1.5 system-ui,sans-serif}
@@ -16,7 +16,7 @@ button:disabled{opacity:.6;cursor:wait}a{color:#80bfff}#stato{white-space:pre-li
 </style>
 <main>
 <h1>Recupera accesso</h1>
-<p>Cabina di regia · Solar Oak</p>
+<p>Piattaforme Solar OAK</p>
 <p id="stato" role="status" aria-live="polite">Inserisci l’email del tuo account: riceverai un link per scegliere una nuova password.</p>
 <form id="richiesta">
 <label for="email">Email dell’account</label>
@@ -25,13 +25,13 @@ button:disabled{opacity:.6;cursor:wait}a{color:#80bfff}#stato{white-space:pre-li
 </form>
 <form id="cambio" hidden>
 <label for="nuova">Nuova password</label>
-<input id="nuova" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+<input id="nuova" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
 <label for="conferma">Ripeti la nuova password</label>
-<input id="conferma" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
-<small>Usa almeno 8 caratteri. La password viene inviata direttamente a Supabase.</small>
+<input id="conferma" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<small>Usa almeno 12 caratteri, come all’attivazione. La password viene inviata direttamente a Supabase.</small>
 <button id="salva" type="submit">Salva nuova password</button>
 </form>
-<p><a id="cabina" href="./cabina_di_regia.html">Apri la cabina di regia</a></p>
+<p><a id="cabina" href="https://solar-oak-cabina.netlify.app/ecosistema">Torna alle piattaforme Solar OAK</a></p>
 </main>
 <script>
 'use strict';
@@ -87,8 +87,8 @@ async function inizializza(){
 form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(!verificato || !accesso || salva.disabled) return;
-  if(nuova.value.length<8 || nuova.value.length>128 || nuova.value!==conferma.value){
-    stato.textContent='Le due password devono coincidere e contenere da 8 a 128 caratteri.';return;
+  if(nuova.value.length<12 || nuova.value.length>128 || nuova.value!==conferma.value){
+    stato.textContent='Le due password devono coincidere e contenere da 12 a 128 caratteri.';return;
   }
   salva.disabled=true;
   stato.textContent='Salvataggio in corso…';
@@ -99,9 +99,9 @@ form.addEventListener('submit',async e=>{
       throw new Error('Password non aggiornata. Prova una password diversa e più robusta; se il problema continua, richiedi un nuovo link.');
     }
     pulisci();cabina.hidden=false;
-    stato.textContent='Password aggiornata. Apri la cabina e accedi con la nuova password.';
+    stato.textContent='Password aggiornata. Torna alla tua piattaforma e accedi con la nuova password.';
   }catch(e){
-    stato.textContent=e instanceof TypeError || e.name==='TimeoutError' ? 'Non ho ricevuto conferma. Prova ad accedere alla cabina con la nuova password prima di ripetere il recupero.' : e.message;
+    stato.textContent=e instanceof TypeError || e.name==='TimeoutError' ? 'Non ho ricevuto conferma. Prova ad accedere con la nuova password prima di ripetere il recupero.' : e.message;
     cabina.hidden=false;
   }finally{nuova.value='';conferma.value='';salva.disabled=false;}
 });

@@ -149,9 +149,12 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
 `);
   const policy = "default-src 'self'; connect-src 'self' " + project.authUrl
     + "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+  // X-Frame-Options vale anche per Cabina e recupero password, che non hanno
+  // una CSP: nessuna pagina del sito si può mostrare dentro un altro sito.
   fs.writeFileSync(path.join(publicDir, '_headers'), `/*
   X-Robots-Tag: noindex, nofollow
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
 /performance
   Content-Security-Policy: ${policy}
 /performance.html

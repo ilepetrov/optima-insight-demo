@@ -258,6 +258,7 @@ tr.nuova td:first-child{box-shadow:inset 3px 0 0 #5ad07a}
           <a href="/utenti" id="utenti-link" hidden>Utenti e permessi</a>
           <a href="/cabina_di_regia" id="cabina-campo-link" hidden>Cabina operativa</a>
           <button class="subtle" id="esci-pilota" type="button">Esci dall’area pilota</button>
+          <p id="esci-pilota-stato" role="alert" hidden></p>
         </div>
       </details>
       </nav>
@@ -1444,7 +1445,21 @@ async function entraPilota(saved) {
     if (COLLAUDO_CL06) $('#pilota-performance-link').href = '/performance?collaudo=' + COLLAUDO_CL06 + '&ticket=RESA-06#scheda-verifica';
     $('#utenti-link').hidden = fontePilota.access?.role !== 'admin';
     $('#cabina-campo-link').hidden = fontePilota.access?.primary !== true;
-    $('#esci-pilota').onclick = () => { project.forgetSession(); accessoPilota(''); };
+    $('#esci-pilota').onclick = async () => {
+      const button = $('#esci-pilota'), stato = $('#esci-pilota-stato');
+      if (button.disabled) return;
+      button.disabled = true;
+      stato.hidden = true;
+      try {
+        await project.logout();
+        accessoPilota('');
+      } catch (error) {
+        stato.textContent = error.message;
+        stato.hidden = false;
+      } finally {
+        button.disabled = false;
+      }
+    };
   } catch (error) {
     if (error.status === 401) project.forgetSession();
     accessoPilota(error.message);
@@ -2701,6 +2716,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     $('#ricorda').closest('label').hidden = true;
     $('#installazione').hidden = true;
     $('#login').addEventListener('keydown', e => { if (e.key === 'Enter' && ['email', 'pwd'].includes(e.target.id)) entra(); });
+    window.SolarOakPerformanceConfig.onLogout(() => accessoPilota('Sei uscito da un’altra scheda.'));
     const saved = window.SolarOakPerformanceConfig.readSession();
     if (saved) await entraPilota(saved);
   } else if (ANNO_FOSSANO) {
