@@ -115,14 +115,6 @@ img { display: block; max-width: 100%; }
   letter-spacing: -.035em;
   text-wrap: balance;
 }
-.intro p {
-  max-width: 40rem;
-  margin: .6rem auto 0;
-  color: var(--muted);
-  font-size: clamp(.98rem, .9rem + .3vw, 1.12rem);
-  line-height: 1.45;
-  text-wrap: pretty;
-}
 
 /* ── Scena: il parco ─────────────────────────────────────────
    Il piano del parco misura Wp × 0,66 Wp. Il logo galleggia sopra il bordo di fondo,
@@ -530,7 +522,7 @@ img { display: block; max-width: 100%; }
       --plate-w: clamp(15rem, calc(var(--Wp) * .42), 25rem);
       --cy: calc(50% + (var(--plate-h) - var(--ov) + var(--yb) - var(--yc) - var(--card-h) / 2) / 2);
       container-type: size;
-      height: clamp(26rem, calc(100svh - 15rem), 50rem);
+      height: clamp(26rem, calc(100svh - 12.8rem), 50rem);
       padding-top: 0;
     }
     .world, .route { inset: 0; height: auto; }
@@ -560,16 +552,17 @@ img { display: block; max-width: 100%; }
 @media (min-width: 900px) and (min-height: 560px) and (max-height: 820px) {
   .intro { margin-top: .5rem; }
   .intro h1 { font-size: clamp(2rem, 1rem + 2vw, 2.75rem); }
-  .intro p { margin-top: .35rem; font-size: 1rem; }
+  @supports (transform-style: preserve-3d) and (width: calc(1px * tan(atan2(1px, 1px)))) {
+    .space { height: clamp(26rem, calc(100svh - 13.2rem), 50rem); }
+  }
 }
 @media (min-width: 900px) and (min-height: 560px) and (max-height: 740px) {
   .masthead { padding-top: .35rem; }
   .intro { margin-top: 0; }
   .intro h1 { font-size: clamp(1.85rem, .9rem + 1.6vw, 2.35rem); }
-  .intro p { margin-top: .2rem; font-size: .95rem; }
   .scene-bar { margin-top: 0; }
   @supports (transform-style: preserve-3d) and (width: calc(1px * tan(atan2(1px, 1px)))) {
-    .space { height: max(23rem, calc(100svh - 11.75rem)); }
+    .space { height: max(23rem, calc(100svh - 10.2rem)); }
   }
 }
 
