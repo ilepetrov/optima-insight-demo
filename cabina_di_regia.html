@@ -2658,15 +2658,28 @@ function disegnaDecisioni(){
       ${d.ha_scartato?`<div class="s">ha scartato <b>${esc(d.ha_scartato)}</b><br>${esc(d.perche_scartata||'')}</div>`:''}
       ${d.verdetto?`<div class="s" style="color:var(--oak)">giudicata <b>${esc(d.verdetto)}</b> da ${esc(d.giudicata_da)}</div>`
         :`<div class="giud">
-           <button class="si" onclick="giudica(${d.decision_id},'giusta')">✅</button>
-           <button class="no" onclick="giudica(${d.decision_id},'sbagliata')">❌</button>
-           <button class="forse" onclick="giudica(${d.decision_id},'da_rivedere')">🤔</button></div>`}
+           <button class="si" onclick="giudica(${d.decision_id},'giusta',this)">✅</button>
+           <button class="no" onclick="giudica(${d.decision_id},'sbagliata',this)">❌</button>
+           <button class="forse" onclick="giudica(${d.decision_id},'da_rivedere',this)">🤔</button></div>`}
     </div>`).join('');
 }
-async function giudica(id,v){
-  const nota = prompt('Perché — e soprattutto cosa andava fatto:') || null;
-  const r = await rpc('giudica_decisione',{p_decision_id:id,p_verdetto:v,p_nota:nota,p_cosa_andava_fatto:nota});
-  if(r&&r.esito==='registrato') carica(); else alert('Non registrato: '+((r&&r.motivo)||'errore'));
+/* Il giudizio entra in una tabella che non si cancella: «Annulla» non scrive
+   niente, e finché la prima chiamata non torna i tre bottoni restano spenti,
+   così un doppio clic non registra due giudizi. */
+async function giudica(id,v,bottone){
+  const bottoni = [...bottone.parentElement.querySelectorAll('button')];
+  if(bottoni.some(b=>b.disabled)) return;
+  const testo = prompt('Perché — e soprattutto cosa andava fatto:');
+  if(testo === null) return;
+  const nota = testo.trim() || null;
+  bottoni.forEach(b=>b.disabled=true);
+  let r = null;
+  try{
+    r = await rpc('giudica_decisione',{p_decision_id:id,p_verdetto:v,p_nota:nota,p_cosa_andava_fatto:nota});
+  }catch(e){ /* rete o sessione: si dice sotto che non è stato registrato */ }
+  if(r&&r.esito==='registrato') return carica();
+  bottoni.forEach(b=>b.disabled=false);
+  alert('Non registrato: '+((r&&r.motivo)||'rete o sessione non disponibile. Riprova.'));
 }
 
 function giro(ts){
