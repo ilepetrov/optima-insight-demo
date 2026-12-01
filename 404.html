@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Solar OAK · Pagina spostata</title>
+<script>
+// GitHub Pages pubblica solo il recupero password e le demo pubbliche.
+// Le piattaforme vivono su Netlify, con le loro funzioni e intestazioni.
+// Un link di recupero arrivato su un indirizzo vecchio va al recupero;
+// ogni altro indirizzo va alla stessa pagina su Netlify.
+(() => {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.get('type') === 'recovery' || hash.has('error') || hash.has('error_code')) {
+    location.replace('/optima-insight-demo/recupero_accesso.html' + location.hash);
+  } else {
+    location.replace('https://solar-oak-cabina.netlify.app'
+      + location.pathname.replace(/^\/optima-insight-demo/, '') + location.search);
+  }
+})();
+</script>
+<p>Le piattaforme Solar OAK sono su
+<a href="https://solar-oak-cabina.netlify.app/ecosistema">solar-oak-cabina.netlify.app</a>.</p>
+</html>
