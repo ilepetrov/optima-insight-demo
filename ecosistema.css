@@ -1,0 +1,684 @@
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/icone/ecosistema-instrument.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #f3f6fa;
+  --ink: #132945;
+  --navy: #1f3864;
+  --amber: #f2a52c;
+  --amber-ink: #8a5a0c;
+  --muted: #4a5f76;
+  --hairline: rgba(31, 56, 100, .13);
+  --focus: #1d5e91;
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-ui: cubic-bezier(.23, 1, .32, 1);
+  font-family: "Instrument Sans", "Segoe UI", Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  margin: 0;
+  overflow-x: hidden;
+  background:
+    radial-gradient(64rem 34rem at 86% -6%, rgba(242, 165, 44, .17), transparent 62%),
+    radial-gradient(58rem 36rem at 6% -4%, rgba(31, 56, 100, .09), transparent 60%),
+    var(--paper);
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: #ffe1a6; color: var(--ink); }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; -webkit-tap-highlight-color: transparent; }
+img { display: block; max-width: 100%; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: .4rem; }
+
+.skip {
+  position: fixed;
+  z-index: 20;
+  top: .75rem;
+  left: .75rem;
+  padding: .7rem 1rem;
+  transform: translateY(-180%);
+  border-radius: .6rem;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip:focus { transform: none; }
+
+/* ── Testata ─────────────────────────────────────────────── */
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: min(78rem, 100% - 2 * var(--gutter));
+  margin: 0 auto;
+  padding-top: clamp(.6rem, 1.6vh, 1.1rem);
+}
+.brand, .site-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.brand { gap: .55rem; font-weight: 700; letter-spacing: -.01em; }
+.brand img { width: 28px; height: 28px; border-radius: .3rem; }
+.site-link { gap: .55rem; color: var(--navy); font-size: .9rem; font-weight: 600; }
+.site-link:hover, .hub-access a:hover { text-decoration: underline; text-underline-offset: .28em; text-decoration-thickness: 1.5px; }
+
+.arrow { position: relative; display: inline-block; flex: none; width: 1rem; height: 1rem; }
+.arrow::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - .75px) .1rem auto 0;
+  border-top: 1.5px solid currentColor;
+}
+.arrow::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - .24rem);
+  right: .1rem;
+  width: .48rem;
+  height: .48rem;
+  transform: rotate(45deg);
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+}
+
+/* ── Titolo ──────────────────────────────────────────────── */
+.hero { display: flex; flex: 1; flex-direction: column; justify-content: center; }
+.intro {
+  width: min(52rem, 100% - 2 * var(--gutter));
+  margin: clamp(.9rem, 3.2vh, 2.4rem) auto 0;
+  text-align: center;
+}
+.intro h1 {
+  margin: 0;
+  font-size: clamp(2.05rem, 1.25rem + 2.3vw, 3.35rem);
+  font-weight: 680;
+  line-height: 1.02;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.intro p {
+  max-width: 40rem;
+  margin: .6rem auto 0;
+  color: var(--muted);
+  font-size: clamp(.98rem, .9rem + .3vw, 1.12rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* ── Scena: il parco ─────────────────────────────────────────
+   Il piano del parco misura Wp × 0,66 Wp. Il logo galleggia sopra il bordo di fondo,
+   la linea di luce corre sul perimetro e nei corridoi tra i filari, le piattaforme
+   stanno sul tratto davanti. yb e yc sono le proiezioni del bordo di fondo e del tratto
+   davanti: dipendono solo da inclinazione e prospettiva, quindi restano calcoli esatti. */
+.scene {
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+  padding-bottom: .75rem;
+}
+.space {
+  --tilt: 46deg;
+  --row-tilt: 20deg;
+  --kp: 2.7;
+  --T: 22s;
+  --light-start: 2.3s;
+  --Wp: min(100vw - 2 * var(--gutter), 34rem);
+  --plate-w: min(68vw, 17rem);
+  --plate-h: calc(var(--plate-w) / 2.93);
+  --ov: calc(var(--Wp) * .03);
+  --sb: calc(var(--kp) / (var(--kp) + .33 * sin(var(--tilt))));
+  --sc: calc(var(--kp) / (var(--kp) - .31 * sin(var(--tilt))));
+  --yb: calc(var(--Wp) * .33 * cos(var(--tilt)) * var(--sb));
+  --yc: calc(var(--Wp) * .31 * cos(var(--tilt)) * var(--sc));
+  --u: tan(atan2(var(--Wp), 1000px));
+  --cy: calc(1.5rem + var(--plate-h) - var(--ov) + var(--yb));
+  --stage-h: calc(var(--cy) + var(--yc) + 1.6rem);
+  position: relative;
+  padding-top: var(--stage-h);
+}
+.world, .route {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--stage-h);
+  perspective: calc(var(--Wp) * var(--kp));
+  perspective-origin: 50% var(--cy);
+  pointer-events: none;
+}
+.world { z-index: 1; }
+.route { z-index: 2; }
+.world::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: var(--cy);
+  width: calc(var(--Wp) * 1.5);
+  height: calc(var(--Wp) * .9);
+  translate: -50% -55%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .95), rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, 0));
+}
+.plane, .route-plane {
+  position: absolute;
+  left: 50%;
+  top: var(--cy);
+  width: var(--Wp);
+  height: calc(var(--Wp) * .66);
+  margin: calc(var(--Wp) * -.33) 0 0 calc(var(--Wp) * -.5);
+  transform: rotateX(var(--tilt));
+}
+.plane { transform-style: preserve-3d; }
+.ground {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(31, 56, 100, .13);
+  border-radius: 1.6% / 2.4%;
+  background: linear-gradient(180deg, #e3eaf3, #eef2f7 70%, #f1f4f8);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .6), 0 18px 40px -20px rgba(19, 41, 69, .25);
+}
+.shade {
+  position: absolute;
+  left: 8%;
+  width: 84%;
+  height: 3.6%;
+  background: linear-gradient(180deg, rgba(19, 41, 69, 0), rgba(19, 41, 69, .17));
+}
+.shade:nth-of-type(1) { top: 7%; }
+.shade:nth-of-type(2) { top: 22.76%; }
+.shade:nth-of-type(3) { top: 38.52%; }
+.shade:nth-of-type(4) { top: 54.28%; }
+.shade:nth-of-type(5) { top: 70.04%; }
+/* Un filare: quattro tavole di moduli, alzate verso il sole sul bordo di fondo. */
+.row {
+  position: absolute;
+  left: 8%;
+  display: flex;
+  gap: 1.2%;
+  width: 84%;
+  height: 7.273%;
+  transform-origin: 50% 100%;
+  transform: rotateX(calc(-1 * var(--row-tilt)));
+}
+/* La polvere sulle quattro tavole del filare: la luce la toglie quando passa nel corridoio accanto. */
+.row::after {
+  --dust: rgba(214, 200, 168, .36);
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--dust) 0 24.1%, transparent 24.1% 25.3%, var(--dust) 25.3% 49.4%, transparent 49.4% 50.6%, var(--dust) 50.6% 74.7%, transparent 74.7% 75.9%, var(--dust) 75.9% 100%);
+  pointer-events: none;
+}
+.row:nth-of-type(1) { top: 10.606%; }
+.row:nth-of-type(2) { top: 26.364%; }
+.row:nth-of-type(3) { top: 42.121%; }
+.row:nth-of-type(4) { top: 57.879%; }
+.row:nth-of-type(5) { top: 73.636%; }
+.row i {
+  flex: 1;
+  border-radius: 2px;
+  background:
+    linear-gradient(170deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(transparent calc(50% - .5px), rgba(255, 255, 255, .3) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(255, 255, 255, .3) calc(10% - 1px) 10%),
+    #213f70;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24), 0 3px 0 #13284a, 0 5px 4px rgba(19, 41, 69, .25);
+}
+
+/* La linea di luce: il tracciato fisso e la scia che lo percorre. */
+.track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.track path {
+  fill: none;
+  stroke: rgba(242, 165, 44, .32);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.beads {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1000px;
+  height: 660px;
+  transform-origin: 0 0;
+  scale: var(--u);
+}
+.beads span {
+  --b: 13px;
+  --o: 1;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--b);
+  height: var(--b);
+  border-radius: 50%;
+  background: var(--amber);
+  opacity: 0;
+  offset-path: path("M20 640 L500 640 L980 640 L980 20 L20 20 L20 146 L950 146 L950 250 L50 250 L50 354 L950 354 L950 458 L20 458 Z");
+  offset-rotate: 0deg;
+  offset-anchor: center;
+}
+.beads span:nth-child(1) { --i: 0; --b: 28px; --o: 1.0; background: #ffc35a; box-shadow: 0 0 24px 9px rgba(242, 165, 44, .5); }
+.beads span:nth-child(2) { --i: 1; --b: 26px; --o: 0.93; }
+.beads span:nth-child(3) { --i: 2; --b: 25px; --o: 0.86; }
+.beads span:nth-child(4) { --i: 3; --b: 23px; --o: 0.79; }
+.beads span:nth-child(5) { --i: 4; --b: 22px; --o: 0.72; }
+.beads span:nth-child(6) { --i: 5; --b: 20px; --o: 0.65; }
+.beads span:nth-child(7) { --i: 6; --b: 19px; --o: 0.58; }
+.beads span:nth-child(8) { --i: 7; --b: 17px; --o: 0.5; }
+.beads span:nth-child(9) { --i: 8; --b: 16px; --o: 0.43; }
+.beads span:nth-child(10) { --i: 9; --b: 14px; --o: 0.36; }
+.beads span:nth-child(11) { --i: 10; --b: 13px; --o: 0.29; }
+.beads span:nth-child(12) { --i: 11; --b: 11px; --o: 0.22; }
+.beads span:nth-child(13) { --i: 12; --b: 10px; --o: 0.15; }
+.beads span:nth-child(14) { --i: 13; --b: 8px; --o: 0.08; }
+
+/* Il marchio galleggia sopra il bordo di fondo del parco. */
+.core {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: calc(var(--cy) - var(--yb) + var(--ov));
+  translate: -50% -100%;
+  pointer-events: none;
+}
+.plate {
+  position: relative;
+  width: var(--plate-w);
+  border: 1px solid rgba(31, 56, 100, .1);
+  border-radius: clamp(1rem, 4.5%, 1.6rem);
+  background: linear-gradient(180deg, #fff 0%, #fbfcfe 100%);
+  box-shadow:
+    0 1px 2px rgba(19, 41, 69, .08),
+    0 14px 28px -12px rgba(19, 41, 69, .28),
+    0 34px 60px -30px rgba(19, 41, 69, .34);
+}
+.logo { width: 100%; height: auto; }
+.tiles {
+  position: absolute;
+  left: 3.183%;
+  top: 8.68%;
+  width: 28.18%;
+  height: 82.62%;
+  perspective: 600px;
+  opacity: 0;
+  pointer-events: none;
+}
+.tiles > span {
+  position: absolute;
+  width: 17.742%;
+  height: 17.742%;
+  border-radius: 18.2% / 18.2%;
+  background: var(--navy);
+}
+.tiles > span:nth-child(1)  { left: 6.452%;  top: 6.452%;  --d: 0ms; }
+.tiles > span:nth-child(2)  { left: 29.032%; top: 6.452%;  --d: 70ms; }
+.tiles > span:nth-child(3)  { left: 51.613%; top: 6.452%;  --d: 130ms; }
+.tiles > span:nth-child(4)  { left: 6.452%;  top: 29.032%; --d: 70ms; }
+.tiles > span:nth-child(5)  { left: 29.032%; top: 29.032%; --d: 130ms; }
+.tiles > span:nth-child(6)  { left: 6.452%;  top: 51.613%; --d: 130ms; }
+.tiles > span:nth-child(n+7) { background: var(--amber); }
+.tiles > span:nth-child(7)  { left: 51.613%; top: 29.032%; --d: 180ms; }
+.tiles > span:nth-child(8)  { left: 74.194%; top: 29.032%; --d: 220ms; }
+.tiles > span:nth-child(9)  { left: 29.032%; top: 51.613%; --d: 180ms; }
+.tiles > span:nth-child(10) { left: 51.613%; top: 51.613%; --d: 220ms; }
+.tiles > span:nth-child(11) { left: 74.194%; top: 51.613%; --d: 250ms; }
+.tiles > span:nth-child(12) { left: 6.452%;  top: 74.194%; --d: 180ms; }
+.tiles > span:nth-child(13) { left: 29.032%; top: 74.194%; --d: 220ms; }
+.tiles > span:nth-child(14) { left: 51.613%; top: 74.194%; --d: 250ms; }
+.tiles > span:nth-child(15) { left: 74.194%; top: 74.194%; --d: 275ms; }
+.tiles > .ray {
+  left: 79.032%;
+  top: 6.452%;
+  border-radius: 0;
+  clip-path: polygon(100% 0, 0 9.09%, 90.91% 100%);
+  --d: 330ms;
+}
+
+/* ── Le tre piattaforme ──────────────────────────────────── */
+.stations { position: relative; z-index: 4; }
+.stations:focus { outline: none; }
+.stations ul {
+  display: grid;
+  gap: .75rem;
+  width: min(34rem, 100% - 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+/* Frazione del percorso in cui la luce passa sotto ogni piattaforma (6820 unità di tracciato). */
+.station--cabina { --cd: 520ms; --f: 0; }
+.station--performance { --cd: 640ms; --f: .07038; }
+.station--cliente { --cd: 720ms; --f: .14076; }
+
+.platform {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: .8rem;
+  min-height: 5.6rem;
+  padding: .75rem .9rem .75rem .7rem;
+  border: 1px solid var(--hairline);
+  border-radius: 1.15rem;
+  background: linear-gradient(180deg, #fff 0%, #fbfcfe 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(19, 41, 69, .07),
+    0 12px 26px -14px rgba(19, 41, 69, .3);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 280ms var(--ease-ui), border-color 200ms ease;
+}
+.platform::before, .platform::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+/* ::before si accende quando la luce passa sotto la carta, ::after risponde a mouse e fuoco. */
+.platform::before {
+  border: 1.5px solid rgba(242, 165, 44, .9);
+  box-shadow: 0 14px 30px -12px rgba(138, 90, 12, .45);
+}
+.platform::after {
+  box-shadow: 0 24px 44px -18px rgba(19, 41, 69, .42), 0 6px 14px -8px rgba(138, 90, 12, .35);
+  transition: opacity 280ms ease;
+}
+.platform-art {
+  width: 5.2rem;
+  height: 5.2rem;
+  margin: -1.7rem -.3rem -.6rem -.35rem;
+  filter: drop-shadow(0 9px 9px rgba(19, 41, 69, .2));
+  transition: transform 320ms var(--ease-ui);
+}
+.platform-copy { min-width: 0; }
+.platform-copy strong {
+  display: block;
+  padding-right: 1.7rem;
+  font-size: 1.06rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+.platform-copy span {
+  display: block;
+  margin-top: .28rem;
+  color: var(--muted);
+  font-size: .84rem;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.platform > .arrow {
+  position: absolute;
+  top: .6rem;
+  right: .6rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1px solid rgba(31, 56, 100, .16);
+  border-radius: 50%;
+  color: var(--navy);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, transform 280ms var(--ease-ui);
+}
+.platform > .arrow::before { inset: calc(50% - .75px) .58rem auto .52rem; }
+.platform > .arrow::after { top: calc(50% - .2rem); right: .58rem; width: .4rem; height: .4rem; }
+
+.platform:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 1.15rem; transform: translateY(-4px); }
+.platform:is(:focus-visible, :active) { border-color: rgba(242, 165, 44, .8); }
+.platform:is(:focus-visible, :active)::after { opacity: 1; }
+.platform:focus-visible > .arrow { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+.platform:active { transform: translateY(-1px) scale(.98); transition-duration: 120ms; }
+@media (hover: hover) and (pointer: fine) {
+  .platform:hover { transform: translateY(-5px); border-color: rgba(242, 165, 44, .8); }
+  .platform:hover::after { opacity: 1; }
+  .platform:hover .platform-art { transform: translateY(-4px) scale(1.04); }
+  .platform:hover > .arrow { background: var(--amber); border-color: var(--amber); color: var(--ink); transform: translateX(2px); }
+  .platform:active { transform: translateY(-2px) scale(.98); }
+}
+
+/* ── Barra sotto la scena ────────────────────────────────── */
+.scene-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem 1.1rem;
+  width: min(78rem, 100% - 2 * var(--gutter));
+  margin: .9rem auto 0;
+}
+.hint { display: none; margin: 0; color: var(--muted); font-size: .9rem; }
+.motion-button {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: .35rem .95rem .35rem .8rem;
+  border: 1px solid rgba(31, 56, 100, .2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .8);
+  color: var(--navy);
+  font-size: .84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 200ms ease, border-color 200ms ease, transform 140ms var(--ease-ui);
+}
+.motion-button:hover { background: #fff; border-color: rgba(31, 56, 100, .38); }
+.motion-button:active { transform: scale(.97); }
+.motion-button[aria-pressed="true"] { background: #fff4df; border-color: rgba(138, 90, 12, .45); color: var(--amber-ink); }
+.motion-icon { display: inline-grid; place-items: center; width: .8rem; height: .8rem; flex: none; }
+.motion-icon::before { content: ""; width: .44rem; height: .66rem; border-inline: 2px solid currentColor; }
+.motion-button[aria-pressed="true"] .motion-icon::before {
+  width: 0;
+  height: 0;
+  border: 0;
+  border-block: .33rem solid transparent;
+  border-inline-start: .5rem solid currentColor;
+}
+.hub-access {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(1rem, 3vw, 1.6rem);
+  color: var(--navy);
+  font-size: .88rem;
+  font-weight: 550;
+}
+.hub-access a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+
+/* ── Tablet verticale ────────────────────────────────────── */
+@media (min-width: 600px) {
+  .space {
+    --tilt: 50deg;
+    --Wp: min(86vw, 40rem);
+    --plate-w: min(50vw, 22rem);
+  }
+}
+
+/* ── Schermi larghi: le piattaforme stanno sul tratto davanti al parco ── */
+@media (min-width: 900px) and (min-height: 560px) {
+  @supports (transform-style: preserve-3d) and (width: calc(1px * tan(atan2(1px, 1px)))) {
+    .space {
+      --tilt: 60deg;
+      --card-w: clamp(16.5rem, 21cqw, 18.5rem);
+      --card-h: 6.6rem;
+      --Wp: clamp(34rem, min(220cqh - 13rem, (100cqw - 2 * var(--gutter) - var(--card-w)) * .96), 78rem);
+      --plate-w: clamp(15rem, calc(var(--Wp) * .42), 25rem);
+      --cy: calc(50% + (var(--plate-h) - var(--ov) + var(--yb) - var(--yc) - var(--card-h) / 2) / 2);
+      container-type: size;
+      height: clamp(26rem, calc(100svh - 15rem), 50rem);
+      padding-top: 0;
+    }
+    .world, .route { inset: 0; height: auto; }
+    .space::before {
+      content: "";
+      position: absolute;
+      right: -6%;
+      top: -18%;
+      width: min(46rem, 60cqw);
+      aspect-ratio: 1;
+      background: radial-gradient(closest-side, rgba(242, 165, 44, .16), rgba(242, 165, 44, 0));
+      pointer-events: none;
+    }
+    .stations {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--cy) + var(--yc));
+      width: calc(var(--Wp) * .96 * var(--sc) + var(--card-w));
+      translate: -50% -50%;
+    }
+    .stations ul { display: flex; align-items: center; justify-content: space-between; width: auto; }
+    .station { width: var(--card-w); }
+    .hint { display: block; }
+    .scene-bar { margin-top: .2rem; }
+  }
+}
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 820px) {
+  .intro { margin-top: .5rem; }
+  .intro h1 { font-size: clamp(2rem, 1rem + 2vw, 2.75rem); }
+  .intro p { margin-top: .35rem; font-size: 1rem; }
+}
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 740px) {
+  .masthead { padding-top: .35rem; }
+  .intro { margin-top: 0; }
+  .intro h1 { font-size: clamp(1.85rem, .9rem + 1.6vw, 2.35rem); }
+  .intro p { margin-top: .2rem; font-size: .95rem; }
+  .scene-bar { margin-top: 0; }
+  @supports (transform-style: preserve-3d) and (width: calc(1px * tan(atan2(1px, 1px)))) {
+    .space { height: max(23rem, calc(100svh - 11.75rem)); }
+  }
+}
+
+/* Senza funzioni trigonometriche CSS il parco non si può proiettare: restano logo e piattaforme. */
+@supports not (width: calc(1px * cos(0deg))) {
+  .space { padding-top: 0; }
+  .world, .route { display: none; }
+  .core { position: static; translate: none; width: fit-content; margin: 1.5rem auto; }
+  .plate { width: min(70vw, 20rem); }
+}
+
+/* ── Movimento ───────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .tiles { animation: tiles-out 260ms ease 1.32s both; }
+  .tiles > span { animation: tile-in 620ms var(--ease-out) calc(120ms + var(--d)) both; }
+  .tiles > .ray { animation-name: ray-in; animation-duration: 700ms; }
+  .logo { animation: logo-in 660ms var(--ease-out) 760ms both; }
+
+  .ground { animation: fade-in 900ms ease both; }
+  .row { animation: row-rise 900ms var(--ease-out) var(--rd) both; }
+  .shade { animation: fade-in 900ms ease var(--rd) both; }
+  .row:nth-of-type(1), .shade:nth-of-type(1) { --rd: 260ms; }
+  .row:nth-of-type(2), .shade:nth-of-type(2) { --rd: 340ms; }
+  .row:nth-of-type(3), .shade:nth-of-type(3) { --rd: 410ms; }
+  .row:nth-of-type(4), .shade:nth-of-type(4) { --rd: 470ms; }
+  .row:nth-of-type(5), .shade:nth-of-type(5) { --rd: 520ms; }
+  /* Il tracciato si disegna dal punto in cui parte la luce, poi la luce lo percorre. */
+  .track path { stroke-dasharray: 6820; animation: draw 1.5s cubic-bezier(.65, 0, .35, 1) .8s both; }
+  /* Quando la luce passa nel corridoio, il filare si pulisce nella direzione in cui avanza.
+     Frazioni del giro: inizio e fine del passaggio lungo ogni filare (x da 80 a 920 su 6820 unità). */
+  /* Il ciclo parte già in corso (un giro prima): all'apertura i filari davanti sono puliti, quelli in fondo impolverati. */
+  .row::after { animation: var(--clean) var(--T) linear calc(var(--light-start) + (var(--cf) - 1) * var(--T)) infinite both; }
+  .row:nth-of-type(1) { --clean: clean-rl; --cf: .2405; }
+  .row:nth-of-type(2) { --clean: clean-lr; --cf: .3997; }
+  .row:nth-of-type(3) { --clean: clean-rl; --cf: .5469; }
+  .row:nth-of-type(4) { --clean: clean-lr; --cf: .6941; }
+  .row:nth-of-type(5) { --clean: clean-rl; --cf: .8413; }
+  .scene:is([data-paused], [data-offscreen]) .row::after { animation-play-state: paused; }
+  .beads span {
+    animation:
+      travel var(--T) linear calc(var(--light-start) + var(--i) * 40ms) infinite,
+      bead-in 500ms ease calc(var(--light-start) + var(--i) * 40ms) both;
+  }
+  .platform { animation: rise-in 600ms var(--ease-out) var(--cd) both; }
+  .platform:focus-visible { animation: none; }
+  .scene:is([data-paused], [data-offscreen]) .beads span { animation-play-state: paused; }
+
+  @media (min-width: 900px) and (min-height: 560px) {
+    @supports (transform-style: preserve-3d) and (width: calc(1px * tan(atan2(1px, 1px)))) {
+      html { scroll-behavior: smooth; }
+      .platform::before { animation: pass var(--T) linear calc(var(--light-start) + (var(--f) - .016) * var(--T)) infinite; }
+      .scene:is([data-paused], [data-offscreen]) .platform::before { animation-play-state: paused; }
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tiles, .beads, .row::after { display: none; }
+  .motion-button { display: none; }
+}
+
+@keyframes tile-in {
+  from { opacity: 0; transform: translate3d(0, -34%, 120px) rotateX(78deg); }
+  35% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ray-in {
+  from { opacity: 0; transform: translate3d(60%, -60%, 80px) rotate(-30deg); }
+  45% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tiles-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes logo-in {
+  from { opacity: 0; clip-path: inset(0 68% 0 0); }
+  30% { opacity: 1; }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes row-rise {
+  from { opacity: 0; transform: rotateX(0deg); }
+  30% { opacity: 1; }
+  to { opacity: 1; transform: rotateX(calc(-1 * var(--row-tilt))); }
+}
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 10px; } }
+@keyframes draw { from { stroke-dashoffset: 6820; } to { stroke-dashoffset: 0; } }
+/* 12,32 % del giro = il tempo in cui la testa della luce attraversa un filare. */
+@keyframes clean-lr {
+  0% { clip-path: inset(0 0 0 0); opacity: 1; }
+  12.32% { clip-path: inset(0 0 0 100%); opacity: 1; }
+  12.33% { clip-path: inset(0 0 0 100%); opacity: 0; }
+  12.34% { clip-path: inset(0 0 0 0); opacity: 0; }
+  45% { opacity: 0; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes clean-rl {
+  0% { clip-path: inset(0 0 0 0); opacity: 1; }
+  12.32% { clip-path: inset(0 100% 0 0); opacity: 1; }
+  12.33% { clip-path: inset(0 100% 0 0); opacity: 0; }
+  12.34% { clip-path: inset(0 0 0 0); opacity: 0; }
+  45% { opacity: 0; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes bead-in { from { opacity: 0; } to { opacity: var(--o); } }
+@keyframes pass {
+  0% { opacity: 0; }
+  1.6% { opacity: 1; }
+  6% { opacity: 0; }
+  100% { opacity: 0; }
+}
