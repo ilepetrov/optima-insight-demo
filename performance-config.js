@@ -1,5 +1,6 @@
 (() => {
   const sessionKey = 'solar-oak:performance:session';
+  const logoutKey = 'solar-oak:uscita';
   const config = Object.freeze({
     authUrl: 'https://uabfeprwlyqossbtcfcl.supabase.co',
     publishableKey: 'sb_publishable_MtUnlI2_LOEL2zJ92ZPtXg_rUPL6EBu',
@@ -15,6 +16,32 @@
     },
     forgetSession() {
       try { sessionStorage.removeItem(sessionKey); } catch { /* storage non disponibile */ }
+    },
+    // Un'uscita sola per tutte le piattaforme: prima il cookie del Portale
+    // (solo il server può cancellarlo), poi la sessione Supabase, la scheda
+    // e le altre schede aperte. Se il Portale non conferma, non si esce a metà.
+    async logout() {
+      const session = config.readSession();
+      const portal = await fetch('/.netlify/functions/portale-cliente', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }),
+        cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+      if (!portal?.ok) throw new Error('Uscita non confermata dal server. Controlla la connessione e riprova.');
+      if (session) {
+        await fetch(config.authUrl + '/auth/v1/logout?scope=local', {
+          method: 'POST', headers: { apikey: config.publishableKey, Authorization: 'Bearer ' + session.token },
+          cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000),
+        }).catch(() => { /* il gettone scade comunque; la scheda si chiude lo stesso */ });
+      }
+      config.forgetSession();
+      try { localStorage.setItem(logoutKey, String(Date.now())); } catch { /* le altre schede scadono da sole */ }
+    },
+    onLogout(close) {
+      addEventListener('storage', event => {
+        if (event.key !== logoutKey) return;
+        config.forgetSession();
+        close();
+      });
     },
     async authenticatedPost(path, data, session) {
       const response = await fetch(config.authUrl + path, {

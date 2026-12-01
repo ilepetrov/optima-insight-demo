@@ -127,7 +127,20 @@
     }
   });
 
-  el('admin-exit').addEventListener('click', () => { project.forgetSession(); showLogin(); });
+  el('admin-exit').addEventListener('click', async () => {
+    const button = el('admin-exit');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await project.logout();
+      showLogin();
+    } catch (error) {
+      notice('admin-feedback', error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  project.onLogout(() => showLogin('Sei uscito da un’altra scheda.'));
   el('new-person').addEventListener('click', () => edit('', true));
   role.addEventListener('change', () => { el('role-detail').textContent = labels[role.value]?.[1] || ''; });
 

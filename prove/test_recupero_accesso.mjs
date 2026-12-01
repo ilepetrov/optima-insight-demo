@@ -28,6 +28,8 @@ assert.equal(scaduto.campi.cambio.hidden,true);
 await scaduto.campi.cambio.submit({preventDefault(){}});assert.equal(scaduto.chiamate.length,1);
 const p=await pagina('#access_token=finto&type=recovery',[ok,{ok:true}]);
 assert.equal(p.campi.cambio.hidden,false);
+p.campi.nuova.value=p.campi.conferma.value='Corta-12345';
+await p.campi.cambio.submit({preventDefault(){}});assert.equal(p.chiamate.length,1,'password sotto i 12 caratteri accettata');
 p.campi.nuova.value='Sintetica-123';p.campi.conferma.value='non-coincide';
 await p.campi.cambio.submit({preventDefault(){}});assert.equal(p.chiamate.length,1);
 p.campi.conferma.value='Sintetica-123';await p.campi.cambio.submit({preventDefault(){}});
@@ -36,7 +38,10 @@ assert.deepEqual(JSON.parse(p.chiamate[1].opzioni.body),{password:'Sintetica-123
 assert.equal(p.campi.nuova.value,'');assert.equal(p.campi.conferma.value,'');
 assert.equal(p.campi.cambio.hidden,true);assert.equal(p.campi.cabina.hidden,false);
 await p.campi.cambio.submit({preventDefault(){}});assert.equal(p.chiamate.length,2);
-console.log('PASS: link assente/errato/scaduto bloccato, verifica remota obbligatoria, conferma password, invio e pulizia.');
+// Dopo il cambio si torna alle piattaforme su Netlify, non alla cabina vecchia di GitHub Pages.
+assert.match(html,/<a id="cabina" href="https:\/\/solar-oak-cabina\.netlify\.app\/ecosistema">/);
+assert.doesNotMatch(html,/minlength="8"/);
+console.log('PASS: link assente/errato/scaduto bloccato, verifica remota obbligatoria, minimo 12 caratteri, conferma password, invio e pulizia.');
 const richiesta=await pagina('',[{ok:true}]);
 richiesta.campi.email.value='prova@example.test';
 await richiesta.campi.richiesta.submit({preventDefault(){}});
