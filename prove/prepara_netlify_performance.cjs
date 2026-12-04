@@ -25,6 +25,7 @@ const publicAssets = [
   'ecosistema.html', 'ecosistema.css', 'ecosistema-moto.js', 'icone/ecosistema-marchio.png',
   'icone/ecosistema-instrument.woff2', 'icone/ecosistema-font-OFL.txt',
   'icone/ecosistema-3d-cabina.webp', 'icone/ecosistema-3d-performance.webp', 'icone/ecosistema-3d-portale.webp',
+  'icone/ecosistema-simulatore-societario.webp',
 ];
 
 function buildDataset() {
