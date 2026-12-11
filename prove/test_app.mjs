@@ -24,6 +24,8 @@ const elementi={},eventi={},media={matches:false,addEventListener:(_,fn)=>media.
 const elemento=id=>elementi[id]??={hidden:false,disabled:false,addEventListener:(tipo,fn)=>elementi[id][tipo]=fn};
 const navigator={onLine:true};
 vm.runInNewContext(fs.readFileSync(new URL('cabina-app.js',root),'utf8'),{
+  // Costante definita dallo script inline di cabina_di_regia.html: false senza ?modalita=simulazione|pilota.
+  SIMULAZIONE_CABINA:false,
   document:{getElementById:elemento},navigator,
   window:{matchMedia:()=>media,addEventListener:(tipo,fn)=>eventi[tipo]=fn}
 });
