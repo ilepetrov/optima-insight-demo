@@ -3,8 +3,10 @@
   const LAT = 44.55, LON = 7.73; // Fossano, fisso
 
   // Parco a inseguitori monoassiali nord-sud (asse 180 = sud).
-  // Limiti ±60° e angolo di protezione dalla grandine 60°: scheda pubblica del produttore
-  // Nextracker NX Horizon (2023): campo di rotazione ±60° (opzione ±50°), stow antigrandine 60°.
+  // Limiti ±60° e angolo di protezione dalla grandine 60°: dichiarazioni del produttore Nextracker
+  // (NX Horizon), lette solo negli estratti di una ricerca web sulla scheda 2023 (campo di rotazione ±60°,
+  // opzione ±50°; stow antigrandine 60°) e sull'eBook meteo. I PDF NON sono stati letti per intero:
+  // numeri non verificati sulla fonte, da controllare prima di usarli fuori dal parco di prova.
   // https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3739/Toh/73821d4b-5899-429f-8bf3-07efab4727d0/08.-c.-Racking-Tracker-Data-Sheet-nxt_NX_Horizon_Datasheet_v2_2023-Hoosick-West-Solar.pdf
   // https://www.ampacity.com/wp-content/uploads/2023/12/nxt-weather-ebook-r7-2.pdf
   // Gli altri valori sono scelte di progetto, non misure: night 0°, minElevation 5°, tolerance 3°.
