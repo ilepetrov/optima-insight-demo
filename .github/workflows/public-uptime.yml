@@ -1,7 +1,10 @@
 name: public-uptime
 
+# Controlla ogni ora che le piattaforme ufficiali di Fossano rispondano.
+# Prima sorvegliava la pagina «PR Guardian» su GitHub Pages, che non è
+# ufficiale: le piattaforme vere potevano cadere senza che nessuno lo sapesse.
+# Se un controllo fallisce, GitHub manda una mail a chi ha toccato l'orario.
 on:
-  pull_request:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
@@ -18,44 +21,50 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check public page and Supabase payload
+      - name: Piattaforme di Fossano
         env:
-          PUBLIC_URL: https://ilepetrov.github.io/optima-insight-demo/
-          EXPECTED_API: https://uabfeprwlyqossbtcfcl.supabase.co/rest/v1
+          CABINA: https://solar-oak-cabina.netlify.app
+          RECUPERO: https://ilepetrov.github.io/optima-insight-demo/recupero_accesso.html
+          SIMULATORE: https://solar-oak-simulatore-societario.ilepetrov-ip.chatgpt.site/
         shell: bash
         run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location \
-            --retry 2 --retry-all-errors --max-time 20 \
-            "$PUBLIC_URL" > /tmp/solar-oak.html
+          set -uo pipefail
+          errori=0
 
-          grep -Fq 'Solar Oak Insight' /tmp/solar-oak.html
-          grep -Fq 'PR Guardian</title>' /tmp/solar-oak.html
+          # stato atteso, indirizzo, testo che deve esserci (vuoto = nessuno)
+          controlla() {
+            local atteso="$1" url="$2" testo="${3:-}" corpo stato
+            corpo=$(mktemp)
+            stato=$(curl --silent --location --retry 2 --retry-all-errors --max-time 20 \
+              --output "$corpo" --write-out '%{http_code}' "$url") || stato="000"
+            if [ "$stato" != "$atteso" ]; then
+              echo "::error::$url risponde $stato invece di $atteso"; errori=$((errori + 1))
+            elif [ -n "$testo" ] && ! grep -Fq "$testo" "$corpo"; then
+              echo "::error::$url non contiene «$testo»"; errori=$((errori + 1))
+            else
+              echo "ok  $stato  $url"
+            fi
+            rm -f "$corpo"
+          }
 
-          python - <<'PY'
-          import json
-          import os
-          import re
-          import urllib.request
+          controlla 200 "$CABINA/ecosistema" "modalita=pilota"
+          controlla 200 "$CABINA/cabina_di_regia.html?modalita=pilota"
+          controlla 200 "$CABINA/performance"
+          controlla 200 "$CABINA/portale-cliente"
+          controlla 200 "$CABINA/utenti"
+          # La demo pubblica della cabina: deve rispondere con dati dichiarati simulati.
+          controlla 200 "$CABINA/.netlify/functions/cabina-anno" '"origin":"simulazione"'
+          # Senza accesso le funzioni riservate rispondono 401: vuol dire che sono vive.
+          controlla 401 "$CABINA/.netlify/functions/performance-turno"
+          controlla 401 "$CABINA/.netlify/functions/portale-cliente"
+          # Il recupero password di Fossano passa ancora da GitHub Pages.
+          controlla 200 "$RECUPERO" "Recupera accesso"
+          # ponytail: il simulatore risponde 200 a qualunque percorso; questo prova
+          # solo che il sito è in piedi, non che il calcolo funzioni.
+          controlla 200 "$SIMULATORE" "Simulatore societario"
 
-          html = open("/tmp/solar-oak.html", encoding="utf-8").read()
-          match = re.search(r'const SB="([^"]+)", APIKEY="(sb_publishable_[^"]+)"', html)
-          assert match, "Configurazione pubblica Supabase non trovata"
-
-          api, key = match.groups()
-          assert api == os.environ["EXPECTED_API"], "Endpoint Supabase inatteso"
-
-          request = urllib.request.Request(
-              f"{api}/rpc/pub_dashboard",
-              data=b"{}",
-              headers={"apikey": key, "Content-Type": "application/json"},
-              method="POST",
-          )
-          with urllib.request.urlopen(request, timeout=20) as response:
-              payload = json.load(response)
-
-          assert payload.get("giorni"), "Nessun giorno nel payload pubblico"
-          assert payload.get("mesi"), "Nessun mese nel payload pubblico"
-          assert len(payload.get("valore", [])) == 1, "Sintesi valore non valida"
-          print("Solar Oak public chain: OK")
-          PY
+          if [ "$errori" -gt 0 ]; then
+            echo "::error::$errori controlli falliti sulle piattaforme di Fossano"
+            exit 1
+          fi
+          echo "Piattaforme di Fossano: tutte rispondono"
