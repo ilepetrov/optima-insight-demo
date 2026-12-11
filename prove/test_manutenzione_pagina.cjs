@@ -128,3 +128,19 @@ test('le quattro immagini: leggere, con la scritta dentro, elencate tra i file p
     assert.ok(prepara.includes(`'icone/erba-${nome}.svg'`), nome);
   }
 });
+
+test('percorso della pagina: work null dal server resta «non disponibile», senza pulsanti; la simulazione parte da «da prendere in carico»', () => {
+  const voce = { id: 'TRK-001', chiuso_il: null };
+  // Cabina con ruolo operator e servizio delle assegnazioni fermo
+  assert.deepEqual(m.azioniDi(voce, { work: null }, true), { stato: 'Assegnazione non disponibile', prendi: false, nota: false });
+  // Performance: stesso servizio fermo, nessun «Aperto» al posto del buco
+  assert.equal(m.azioniDi(voce, { work: null }, false).stato, 'Assegnazione non disponibile');
+  // Cabina con work noto
+  assert.deepEqual(m.azioniDi(voce, { work: {} }, true), { stato: 'Da prendere in carico', prendi: true, nota: false });
+  assert.deepEqual(m.azioniDi(voce, { work: { 'TRK-001': { claimed: true } } }, true), { stato: 'In carico a Solar Oak', prendi: false, nota: true });
+  // simulazione: nessuna chiave work, stato locale
+  assert.deepEqual(m.azioniDi(voce, {}, true), { stato: 'Da prendere in carico', prendi: true, nota: false });
+  assert.deepEqual(m.azioniDi(voce, {}, true, true), { stato: 'In carico a Solar Oak', prendi: false, nota: true });
+  // cliente: nessun work, nessuna azione
+  assert.deepEqual(m.azioniDi(voce, {}, false), { stato: 'Aperto', prendi: false, nota: false });
+});

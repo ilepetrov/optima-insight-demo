@@ -80,7 +80,16 @@
     return typeof src === 'string' && /^\.\/icone\/erba-[a-z]+\.svg$/.test(src) ? { src, alt: 'Immagine simulata · ' + zona } : null;
   }
 
-  window.SolarOakManutenzione = { indirizzo, leggi, gestisci, statoDi, grandineRighe, fraseProtezione, immagineDi };
+  // Stato e pulsanti di un ticket. `work: null` è il servizio che non risponde (lo manda il server): resta «non disponibile»,
+  // senza pulsanti; senza la chiave `work` (simulazione) l'operatore parte da «da prendere in carico».
+  function azioniDi(voce, quadro, puoGestire, locale = false) {
+    const work = 'work' in quadro ? quadro.work : (puoGestire ? {} : undefined);
+    const inCarico = voce.chiuso_il ? false : locale || Boolean(work?.[voce.id]?.claimed);
+    const noto = work !== null;
+    return { stato: statoDi(voce, work, locale), prendi: puoGestire && noto && !voce.chiuso_il && !inCarico, nota: puoGestire && noto && inCarico };
+  }
+
+  window.SolarOakManutenzione = { azioniDi, indirizzo, leggi, gestisci, statoDi, grandineRighe, fraseProtezione, immagineDi };
   if (!document.getElementById('quadro')) return; // nella prova in Node non c'è la pagina
 
   const el = id => document.getElementById(id);
@@ -165,7 +174,8 @@
       // la zona si aggiunge solo se il punto non la dice già («Settore B · sotto i pannelli»)
       tag('punto').textContent = [voce.punto, zonaNome && !voce.punto?.toLowerCase().includes(zonaNome.toLowerCase()) ? zonaNome : null].filter(Boolean).join(' · ');
       // in simulazione l'operatore parte dallo stato «da prendere in carico»; il cliente non riceve work
-      tag('stato').textContent = statoDi(voce, quadro.work ?? (puoGestire ? {} : undefined), preso);
+      const azioni = azioniDi(voce, quadro, puoGestire, preso);
+      tag('stato').textContent = azioni.stato;
       tag('stato').classList.toggle('maintenance-closed', Boolean(voce.chiuso_il));
       tag('data').textContent = `Ticket ${voce.id} · Aperto il ${ora.format(new Date(voce.aperto_il))}`
         + (voce.chiuso_il ? ` · Chiuso il ${ora.format(new Date(voce.chiuso_il))}` : '');
@@ -191,9 +201,8 @@
         }
       }
       visualizza(tag('esito'), clienti ? null : voce.esito);
-      const inCarico = voce.chiuso_il ? false : preso || Boolean(quadro.work?.[voce.id]?.claimed);
-      tag('prendi').hidden = !operatore || !puoGestire || Boolean(voce.chiuso_il) || inCarico;
-      tag('nota').hidden = !operatore || !puoGestire || !inCarico;
+      tag('prendi').hidden = !operatore || !azioni.prendi;
+      tag('nota').hidden = !operatore || !azioni.nota;
       tag('prendi').addEventListener('click', () => azione('claim', voce, nodo));
       tag('nota').addEventListener('submit', event => {
         event.preventDefault();
