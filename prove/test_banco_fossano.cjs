@@ -4,12 +4,13 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { pathToFileURL } = require('node:url');
 const { buildComparison, seedSql } = require('./banco_fossano.cjs');
+const { privateCi } = require('./percorsi.cjs');
 const { prepare } = require('./prepara_netlify_performance.cjs');
 
 const comparison = buildComparison();
 
 test('il confronto di Fossano è riproducibile e mantiene distinti periodo comune e verifica del ticket', () => {
-  const directory = path.resolve(__dirname, '../../.codex_private_ci/supabase/migrations');
+  const directory = path.join(privateCi, 'supabase/migrations');
   const migration = fs.readdirSync(directory).find(name => name.endsWith('_fossano_banco_prove.sql'));
   assert.ok(fs.readFileSync(path.join(directory, migration), 'utf8').trimEnd().endsWith(seedSql(comparison).trimEnd()));
   assert.deepEqual(comparison, buildComparison());

@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const { stripTypeScriptTypes } = require('node:module');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { privateCi } = require('./percorsi.cjs');
 const { prepare } = require('./prepara_netlify_performance.cjs');
 
 test('la Cabina pilota verifica il ruolo a ogni richiesta e la demo espone solo il modello', async t => {
@@ -97,8 +98,7 @@ test('lo storico di febbraio coincide nelle tre piattaforme e il Portale espone 
 });
 
 test('l’invito controlla il permesso prima di usare Auth e assegna la nuova identità al ruolo isolato', async () => {
-  const source = readFileSync(path.resolve(__dirname,
-    '../../.codex_private_ci/supabase/functions/fossano-inviti/index.ts'), 'utf8');
+  const source = readFileSync(path.join(privateCi, 'supabase/functions/fossano-inviti/index.ts'), 'utf8');
   const { handleInvite } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
   const origin = 'https://solar-oak-cabina.netlify.app';
   const member = '00000000-0000-4000-8000-000000000002';

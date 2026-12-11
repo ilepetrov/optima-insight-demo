@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const { pathToFileURL } = require('node:url');
+const { privateCi } = require('./percorsi.cjs');
 const { prepare } = require('./prepara_netlify_performance.cjs');
 const { buildYear } = require('./motore_anno_fossano.cjs');
 const { interventionSlots, interventionSlotsSql } = require('./finestre_fossano.cjs');
@@ -11,7 +12,7 @@ const { speed } = require('../netlify/lib/anno-fossano.cjs');
 test('le finestre in database coprono le pulizie del calendario annuale pubblicato', () => {
   const year = buildYear(require('../fossano-meteo-2023.json'));
   const epoch = Date.parse(require('../fossano-lancio.json').epochUtc);
-  const migrations = path.join(__dirname, '../../.codex_private_ci/supabase/migrations');
+  const migrations = path.join(privateCi, 'supabase/migrations');
   const file = fs.readdirSync(migrations).find(name => /_fossano_pianificazione\.sql$/.test(name));
   const sql = fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r\n/g, '\n').trimEnd();
   assert.ok(sql.endsWith(interventionSlotsSql(year, epoch).trimEnd()));

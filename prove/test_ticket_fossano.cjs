@@ -3,13 +3,14 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { privateCi } = require('./percorsi.cjs');
 const { prepare, ticketCatalogSql } = require('./prepara_netlify_performance.cjs');
 const { buildYear } = require('./motore_anno_fossano.cjs');
 
 test('il catalogo dei ticket deriva dallo stesso anno e dalla stessa origine del simulatore', () => {
   const year = buildYear(require('../fossano-meteo-2023.json'));
   const epoch = Date.parse(require('../fossano-lancio.json').epochUtc);
-  const migrations = path.join(__dirname, '../../.codex_private_ci/supabase/migrations');
+  const migrations = path.join(privateCi, 'supabase/migrations');
   const file = fs.readdirSync(migrations).find(name => /_fossano_presa_in_carico\.sql$/.test(name));
   const sql = fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r\n/g, '\n').trimEnd();
   assert.ok(sql.endsWith(ticketCatalogSql(year, epoch).trimEnd()));
