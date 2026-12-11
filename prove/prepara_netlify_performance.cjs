@@ -18,6 +18,7 @@ const publicAssets = [
   'cabina-parco.css', 'solaroak-ui.css', 'cabina-simulazione.js', 'cabina-ticket.js', 'cabina-piano.js', 'cabina-consegne.js', 'cabina-banco.js',
   'orologio-turno.js', 'recupero_accesso.html', 'cabina.webmanifest',
   'icone/solar-oak-ufficiale.png', 'icone/solar-oak-ufficiale.svg', 'icone/solar-oak-ui.svg',
+  'icone/erba-bassa.svg', 'icone/erba-media.svg', 'icone/erba-alta.svg', 'icone/erba-tagliata.svg',
   'performance.html', 'performance.css', 'performance.js', 'performance-dati.js', 'performance-config.js',
   'portale-cliente.html', 'portale-cliente.css', 'portale-cliente.js',
   'utenti.html', 'utenti.css', 'utenti.js', 'attiva-accesso.html', 'attiva-accesso.js',

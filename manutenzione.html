@@ -29,8 +29,8 @@
   <main>
     <header class="maintenance-heading">
       <h1 id="titolo" tabindex="-1">Manutenzione del parco</h1>
-      <p class="muted">Controllo dell’inclinazione dei pannelli e richieste di sfalcio.</p>
-      <p id="simulato" hidden>Dati simulati · Le azioni valgono solo in questa anteprima.</p>
+      <p class="muted">Controllo dell’inclinazione delle file, richieste di sfalcio e protezione dalla grandine.</p>
+      <p id="simulato">Dati di prova · Fossano è un parco simulato.</p>
     </header>
     <section id="accesso" class="panel login" aria-labelledby="accesso-titolo" hidden>
       <h2 id="accesso-titolo">Accedi al tuo impianto</h2>
@@ -53,6 +53,11 @@
         <header><h2 id="copertura-titolo">Verifiche giornaliere</h2></header>
         <dl id="copertura"></dl>
         <p id="ieri" class="muted"></p>
+      </section>
+      <section class="panel box maintenance-hail" aria-labelledby="grandine-titolo">
+        <header><h2 id="grandine-titolo">Protezione dalla grandine</h2></header>
+        <p id="grandine-vuota" class="muted" hidden>Nessun avviso di grandine in questo periodo.</p>
+        <ul id="grandine"></ul>
       </section>
       <section class="panel box maintenance-tickets" aria-labelledby="ticket-titolo">
         <header>
@@ -78,12 +83,17 @@
           <p data-data class="muted"></p>
           <p data-motivo hidden></p>
           <dl data-misure hidden></dl>
+          <figure data-figura hidden>
+            <img data-immagine width="400" height="240" loading="lazy" alt="">
+          </figure>
           <p data-esito hidden></p>
           <button data-prendi type="button" class="secondary" hidden>Prendi in carico</button>
-          <form data-chiudi hidden>
-            <label>Esito dell’intervento <textarea rows="2" maxlength="1000" required></textarea></label>
-            <button type="submit" class="secondary">Chiudi ticket</button>
+          <form data-nota hidden>
+            <label>Nota <textarea data-testo rows="2" maxlength="1000" required></textarea></label>
+            <label>Prossima azione <input data-prossima type="text" maxlength="240" required></label>
+            <button type="submit" class="secondary">Registra nota</button>
           </form>
+          <p data-avviso role="status" hidden></p>
           <p data-errore role="alert" hidden></p>
         </div>
       </details>

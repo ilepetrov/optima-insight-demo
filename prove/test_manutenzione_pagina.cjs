@@ -1,0 +1,130 @@
+// La pagina Manutenzione legge Fossano: indirizzi, stati, grandine, immagine, rete con un finto fetch.
+// Nessuna credenziale vera: i gettoni sono finti e fetch è una finzione (regola 6, nessuna scrittura).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+function carica() {
+  const window = { SolarOakPerformanceConfig: {} };
+  // senza la pagina (getElementById vuoto) lo script espone solo i suoi pezzi puri
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'manutenzione.js'), 'utf8'), {
+    window, document: { getElementById: () => null }, location: { search: '', protocol: 'https:' }, URLSearchParams, Intl, Date, Map, Number,
+    AbortSignal, JSON, Error, Object, fetch: () => { throw new Error('fetch non previsto'); },
+  });
+  return window.SolarOakManutenzione;
+}
+// gli oggetti nascono in un altro contesto di vm: si confrontano come JSON
+const m = Object.fromEntries(Object.entries(carica()).map(([nome, f]) => [nome, (...a) => { const r = f(...a); return typeof r?.then === 'function' ? r.then(v => JSON.parse(JSON.stringify(v ?? null))) : JSON.parse(JSON.stringify(r ?? null)); }]));
+const q = text => new URLSearchParams(text);
+
+test('da dove legge: quattro strade, giorno e ora passano così come arrivano', () => {
+  assert.deepEqual(m.indirizzo('cabina', true, q('modalita=simulazione&giorno=2023-08-23&ora=12:00')),
+    { url: '/.netlify/functions/cabina-anno?manutenzione=1&giorno=2023-08-23&ora=12%3A00', accesso: 'nessuno' });
+  assert.deepEqual(m.indirizzo('cabina', false, q('giorno=2023-08-28&ora=16:00')),
+    { url: '/.netlify/functions/cabina-anno?manutenzione=1&pilota=1&giorno=2023-08-28&ora=16%3A00', accesso: 'gettone' });
+  assert.deepEqual(m.indirizzo('performance', false, q('')), { url: '/.netlify/functions/performance-turno?manutenzione=1', accesso: 'gettone' });
+  assert.deepEqual(m.indirizzo('portale', false, q('giorno=2023-08-23')),
+    { url: '/.netlify/functions/portale-cliente?manutenzione=1&giorno=2023-08-23', accesso: 'cookie' });
+  // la simulazione non usa mai il gettone, nemmeno arrivando dal portale
+  assert.deepEqual(m.indirizzo('portale', true, q('giorno=2023-08-23')),
+    { url: '/.netlify/functions/cabina-anno?manutenzione=1&giorno=2023-08-23', accesso: 'nessuno' });
+  assert.equal(m.indirizzo('performance', true, q('')).url, '/.netlify/functions/cabina-anno?manutenzione=1');
+});
+
+test('lo stato viene da work e da chiuso_il; un buco non si traveste', () => {
+  const aperto = { id: 'TRK-001', chiuso_il: null };
+  assert.equal(m.statoDi({ ...aperto, chiuso_il: '2023-08-24T09:00:00.000Z' }, {}), 'Chiuso');
+  assert.equal(m.statoDi(aperto, { 'TRK-001': { claimed: true, owner: 'Operatore QA' } }), 'In carico a Solar Oak');
+  assert.equal(m.statoDi(aperto, {}), 'Da prendere in carico');            // work vuoto (compito 11): nessun errore
+  assert.equal(m.statoDi(aperto, undefined), 'Aperto');                      // il cliente non riceve work
+  assert.equal(m.statoDi(aperto, null), 'Assegnazione non disponibile');     // servizio che non risponde
+  assert.equal(m.statoDi(aperto, undefined, true), 'In carico a Solar Oak'); // presa in carico locale della simulazione
+});
+
+test('la grandine: avviso, protezione, grandine; protezione_al null è «in corso», non un dato mancante', () => {
+  const evento = { id: 'GRA-1', avviso_il: '2023-08-28T10:00:00.000Z', protezione_dal: '2023-08-28T10:05:00.000Z', protezione_al: null,
+    grandine_dal: '2023-08-28T10:30:00.000Z', grandine_al: null };
+  const f = new Intl.DateTimeFormat('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
+  const righe = m.grandineRighe(evento, f);
+  assert.deepEqual(righe.map(r => r[0]), ['Avviso', 'Protezione dalle file', 'Grandine']);
+  assert.match(righe[1][1], /^dal .+ · in corso$/);
+  assert.match(righe[2][1], /^dal .+ · in corso$/);
+  assert.equal(m.fraseProtezione(evento), 'La piattaforma Solar Oak ha messo le file in protezione all\'avviso');
+  const futuro = m.grandineRighe({ ...evento, protezione_dal: null, protezione_al: null, grandine_dal: null }, f);
+  assert.equal(futuro[1][1], 'non ancora iniziata');
+  assert.equal(futuro[2][1], 'non ancora iniziata');
+  assert.equal(m.fraseProtezione({ ...evento, protezione_dal: null }), '');
+  const finito = m.grandineRighe({ ...evento, protezione_al: '2023-08-28T11:00:00.000Z', grandine_al: '2023-08-28T10:50:00.000Z' }, f);
+  assert.match(finito[1][1], /^dal .+ al .+$/);
+});
+
+test('l\'immagine dell\'erba: solo i quattro file, testo alternativo con la zona, mai nel portale', () => {
+  const rilevazione = { immagine: './icone/erba-alta.svg' };
+  assert.deepEqual(m.immagineDi(rilevazione, 'Sotto i pannelli'), { src: './icone/erba-alta.svg', alt: 'Immagine simulata · Sotto i pannelli' });
+  for (const nome of ['bassa', 'media', 'tagliata']) assert.ok(m.immagineDi({ immagine: `./icone/erba-${nome}.svg` }, 'X'));
+  assert.equal(m.immagineDi({ immagine: null }, 'X'), null);
+  assert.equal(m.immagineDi({}, 'X'), null);
+  assert.equal(m.immagineDi(undefined, 'X'), null);
+  assert.equal(m.immagineDi({ immagine: 'https://esempio.test/x.svg' }, 'X'), null);
+  assert.equal(m.immagineDi({ immagine: './icone/erba-alta.svg/../../x' }, 'X'), null);
+});
+
+test('la rete: gettone finto sul ramo cabina, cookie sul portale, 401 diventa status 401', async () => {
+  const chiamate = [];
+  const finto = risposta => async (url, opzioni) => { chiamate.push({ url, opzioni }); return risposta; };
+  const ok = body => new Response(JSON.stringify(body), { status: 200 });
+  const vista = await m.leggi(m.indirizzo('cabina', false, q('')), { token: 'gettone.finto.test' }, finto(ok({ configurato: true })));
+  assert.deepEqual(vista, { configurato: true });
+  assert.equal(chiamate[0].opzioni.headers.Authorization, 'Bearer gettone.finto.test');
+  await m.leggi(m.indirizzo('portale', false, q('')), null, finto(ok({})));
+  assert.equal(chiamate[1].opzioni.headers.Authorization, undefined);
+  await m.leggi(m.indirizzo('cabina', true, q('')), null, finto(ok({})));
+  assert.equal(chiamate[2].opzioni.headers.Authorization, undefined);
+  await assert.rejects(m.leggi(m.indirizzo('cabina', false, q('')), { token: 'gettone.finto.test' }, finto(new Response('{"error":"Sessione scaduta. Accedi di nuovo."}', { status: 401 }))),
+    { status: 401 });
+  await assert.rejects(m.leggi(m.indirizzo('cabina', false, q('')), null, finto(ok({}))), { status: 401 }); // gettone mancante: non si chiama la rete
+  assert.equal(chiamate.length, 4); // il gettone mancante non ha chiamato la rete
+});
+
+test('prendere in carico e annotare: stesso percorso della Cabina, requestId nuovo', async () => {
+  const chiamate = [];
+  const finto = async (url, opzioni) => { chiamate.push({ url, opzioni }); return new Response('{"ticket":"TRK-001"}', { status: 200 }); };
+  const sessione = { token: 'gettone.finto.test' };
+  await m.gestisci('TRK-001', { action: 'claim' }, sessione, finto);
+  await m.gestisci('SFA-032', { action: 'note', note: 'Passo domani', next: 'Sfalcio', requestId: 'id-1' }, sessione, finto);
+  assert.equal(chiamate[0].url, '/.netlify/functions/cabina-anno?gestione=1&ticket=TRK-001');
+  assert.equal(chiamate[0].opzioni.method, 'POST');
+  assert.deepEqual(JSON.parse(chiamate[0].opzioni.body), { action: 'claim' });
+  assert.equal(chiamate[1].url, '/.netlify/functions/cabina-anno?gestione=1&ticket=SFA-032');
+  assert.deepEqual(JSON.parse(chiamate[1].opzioni.body), { action: 'note', note: 'Passo domani', next: 'Sfalcio', requestId: 'id-1' });
+  assert.equal(chiamate[1].opzioni.headers.Authorization, 'Bearer gettone.finto.test');
+});
+
+test('l\'html e il css: «Dati di prova» sempre visibile, «Registra nota», sezione grandine, niente demo né vecchie RPC', () => {
+  const html = fs.readFileSync(path.join(root, 'manutenzione.html'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'manutenzione.js'), 'utf8');
+  assert.match(html, /<p id="simulato">Dati di prova/);
+  assert.doesNotMatch(html, /id="simulato"[^>]*hidden/);
+  assert.match(html, /Registra nota/);
+  assert.doesNotMatch(html, /Chiudi ticket/);
+  assert.match(html, /Protezione dalla grandine/);
+  assert.doesNotMatch(js, /manutenzione_quadro|manutenzione_ticket|Parco dimostrativo|DEMO-/);
+  assert.match(js, /Fossano \(CN\)/);
+  assert.match(js, /crypto\.randomUUID\(\)/);
+});
+
+test('le quattro immagini: leggere, con la scritta dentro, elencate tra i file pubblici', () => {
+  const prepara = fs.readFileSync(path.join(root, 'prove', 'prepara_netlify_performance.cjs'), 'utf8');
+  for (const nome of ['bassa', 'media', 'alta', 'tagliata']) {
+    const file = path.join(root, 'icone', `erba-${nome}.svg`);
+    const svg = fs.readFileSync(file, 'utf8');
+    assert.ok(fs.statSync(file).size < 4096, nome);
+    assert.match(svg, /<svg[^>]+viewBox=/);
+    assert.match(svg, />Dati di prova · immagine simulata</);
+    assert.doesNotMatch(svg, /<script|href=|<image|xlink/i);
+    assert.ok(prepara.includes(`'icone/erba-${nome}.svg'`), nome);
+  }
+});
