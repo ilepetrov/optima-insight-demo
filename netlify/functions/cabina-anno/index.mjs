@@ -14,6 +14,22 @@ export default async function cabinaAnno(request) {
   const replay = annual.playbackOf(url.searchParams);
   const handoff = url.searchParams.get('consegne') === '1' && replay !== 'cl06';
   const authorization = request.headers.get('Authorization') || '';
+  if (url.searchParams.get('manutenzione') === '1') {
+    if (request.method !== 'GET') return Response.json({ error: 'Metodo non disponibile.' }, { status: 405, headers });
+    if (replay) return Response.json({ error: 'La Manutenzione non si apre durante il collaudo.' }, { status: 400, headers });
+    let access;
+    // senza gettone è la simulazione, senza scritture; con pilota=1 servono l'accesso e lo stato dei ticket
+    if (url.searchParams.get('pilota') === '1') {
+      const result = await identity.verifiedAccess(project, authorization, 'demo-fossano-5mwp', 'cabina');
+      if (result.status !== 200) return Response.json({ error: result.error }, { status: result.status, headers });
+      access = result.access;
+    }
+    const view = annual.manutenzione(run, run.epoch, url, 'cabina');
+    if (!view) return Response.json({ error: 'Giorno fuori dal calendario di Fossano.' }, { status: 404, headers });
+    if (!access) return Response.json(view, { headers });
+    const work = await tickets.statiDi(project, authorization, view.ticket.map(item => item.id), 'cabina');
+    return Response.json({ ...view, access, work }, { headers });
+  }
   if (!replay && url.searchParams.get('periodo') === '1') {
     if (request.method !== 'GET') return Response.json({ error: 'Metodo non disponibile.' }, { status: 405, headers });
     const access = await identity.verifiedAccess(project, authorization, 'demo-fossano-5mwp', 'cabina');

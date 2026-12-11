@@ -147,3 +147,194 @@ test('senza eventi l’anno è quello di prima, e la quinta voce resta a zero', 
   assert.deepEqual(year.faults, plain.faults);
   assert.deepEqual(year.jobs.map(({ verificationWh, ...job }) => job), plain.jobs.map(({ verificationWh, ...job }) => job));
 });
+
+// Compito 7: la vista della Manutenzione calcolata a un istante dell'anno e servita dalle tre funzioni.
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { maintenanceView, reading } = require('../netlify/lib/manutenzione-fossano.cjs');
+const { quarterAt } = require('../netlify/lib/tempo-fossano.js');
+const { prepare } = require('./prepara_netlify_performance.cjs');
+
+const dayOf = date => year.days.find(day => day.date === date);
+const at = (date, hour) => quarterAt(dayOf(date), year.quarter, hour);
+const iso = ms => new Date(ms).toISOString();
+const secret = ['rilevazione', 'esito', 'immagine', 'file_ferme'];
+
+test('il 23 agosto alle 12:00 la vista interna vede F031 ferma e TRK-001 aperto con l’angolo fermo', () => {
+  const now = at('2023-08-23', '12:00');
+  const view = maintenanceView(year, now, { customer: false });
+  assert.deepEqual([view.origin, view.configurato, view.fuso], ['simulazione', true, 'Europe/Rome']);
+  assert.equal(view.oggi.giorno, '2023-08-23');
+  assert.deepEqual(view.file_ferme, ['F031']);
+  // 23 agosto: giorno con il settore E senza dati dalle 10:30 alle 11:30, le sue file sono già verificate dal mattino
+  assert.deepEqual(view.oggi.inclinazione, { previsti: 100, verificati: 100, fuori_soglia: 1 });
+  assert.deepEqual(view.oggi.vegetazione, { previsti: 6, verificati: 6, fuori_soglia: 1 });
+  assert.deepEqual(view.ieri, { inclinazione: { previsti: 100, verificati: 100, fuori_soglia: 1 },
+    vegetazione: { previsti: 6, verificati: 6, fuori_soglia: 1 } });
+  const trk = view.ticket.find(ticket => ticket.id === 'TRK-001');
+  assert.deepEqual(trk, { id: 'TRK-001', tipo: 'inclinazione', punto: 'Fila F031', zona: 'moduli',
+    aperto_il: iso(maintenance.tickets.find(ticket => ticket.id === 'TRK-001').at), chiuso_il: null,
+    rilevazione: { motivo: 'scostamento_angolare', rilevata_il: trk.aperto_il, valore: stuck.angle, riferimento: -54.13,
+      soglia: TRACKER.tolerance, evidenza: null, immagine: null } });
+  // erba: riferimento null (non c'è), soglia 25, immagine accanto alle icone
+  const sfa = view.ticket.find(ticket => ticket.id === 'SFA-032');
+  assert.equal(sfa.chiuso_il, null);
+  assert.deepEqual([sfa.rilevazione.riferimento, sfa.rilevazione.soglia], [null, 25]);
+  assert.match(sfa.rilevazione.immagine, /^\.\/icone\/erba-(bassa|media|alta|tagliata)\.svg$/);
+  // chiusi solo negli ultimi 30 giorni simulati: SFA-025 si è chiuso il 24 luglio alle 08:00, oltre i 30 giorni
+  assert.deepEqual(view.ticket.map(ticket => ticket.id),
+    ['SFA-026', 'SFA-027', 'SFA-028', 'SFA-029', 'SFA-030', 'SFA-031', 'TRK-001', 'SFA-032']);
+  assert.equal(view.ticket.find(ticket => ticket.id === 'SFA-031').chiuso_il, iso(at('2023-08-23', '08:00')));
+  assert.ok(!view.ticket.some(ticket => Date.parse(ticket.aperto_il) > now));
+  assert.deepEqual(view.grandine, []);
+});
+
+test('il 23 agosto alle 02:00 nessun quarto d’ora conta e sotto 5° l’angolo atteso manca, non vale 0', () => {
+  const day = dayOf('2023-08-23');
+  const view = maintenanceView(year, at('2023-08-23', '02:00'), { customer: false });
+  assert.deepEqual(view.oggi.inclinazione, { previsti: 100, verificati: 0, fuori_soglia: 0 });
+  assert.deepEqual(view.oggi.vegetazione, { previsti: 6, verificati: 0, fuori_soglia: 0 });
+  assert.deepEqual(view.file_ferme, ['F031']);
+  let low = 0;
+  day.samples.forEach((sample, i) => {
+    const when = day.start + i * year.quarter;
+    if (sunAt(when).elevation >= TRACKER.minElevation) return;
+    low++;
+    for (const row of maintenance.rows) assert.deepEqual(reading(year, row, when, sample), { expected: null, value: null }, rome.format(when));
+  });
+  assert.ok(low >= 30, 'servono i quarti d’ora di notte');
+});
+
+test('nel settore senza dati la misura manca: la fila non è verificata e non è fuori soglia', () => {
+  const day = dayOf('2023-08-23');
+  const blind = { ...year, days: year.days.map(item => item !== day ? item
+    : { ...item, samples: item.samples.map(sample => ({ ...sample, missing: 1 })) }) };
+  const view = maintenanceView(blind, day.end - 1, { customer: false });
+  assert.deepEqual(view.oggi.inclinazione, { previsti: 100, verificati: 80, fuori_soglia: 0 });
+  const noon = at('2023-08-23', '12:00');
+  const f031 = maintenance.rows.find(row => row.id === 'F031');
+  const sample = day.samples[(noon - day.start) / year.quarter];
+  assert.equal(reading(blind, f031, noon, { ...sample, missing: 1 }).value, null);
+  assert.equal(reading(year, f031, noon, { ...sample, missing: -1 }).value, stuck.angle);
+});
+
+test('il 26 marzo e il 29 ottobre si contano tutti i 92 e 100 quarti d’ora', () => {
+  for (const [date, length] of [['2023-03-26', 92], ['2023-10-29', 100]]) {
+    const day = dayOf(date);
+    assert.equal(day.samples.length, length);
+    let before = 0;
+    for (let i = 0; i < length; i++) {
+      const view = maintenanceView(year, day.start + i * year.quarter, { customer: false });
+      assert.equal(view.oggi.giorno, date);
+      assert.ok(view.oggi.inclinazione.verificati >= before, date + ' ' + i);
+      before = view.oggi.inclinazione.verificati;
+    }
+    assert.deepEqual(maintenanceView(year, day.end - 1, { customer: false }).oggi.inclinazione,
+      { previsti: 100, verificati: 100, fuori_soglia: 0 });
+    assert.equal(maintenanceView(year, day.end, { customer: false }).oggi.giorno, year.days[year.days.indexOf(day) + 1].date);
+  }
+});
+
+test('a fine anno la vista esce sull’ultimo giorno, e il primo giorno non ha un ieri', () => {
+  const view = maintenanceView(year, year.end, { customer: false });
+  assert.equal(view.oggi.giorno, '2023-12-31');
+  assert.deepEqual(view.oggi.inclinazione, { previsti: 100, verificati: 100, fuori_soglia: 0 });
+  assert.notEqual(view.ieri, null);
+  assert.equal(maintenanceView(year, year.start, { customer: false }).ieri, null);
+});
+
+test('la grandine del 28 agosto alle 16:00 è in corso: la fine non si conosce ancora', () => {
+  const view = maintenanceView(year, at('2023-08-28', '16:00'), { customer: false });
+  assert.deepEqual(view.grandine, [{ id: 'GRA-001', avviso_il: iso(hail.warnedAt), protezione_dal: iso(hail.stowFrom),
+    protezione_al: null, grandine_dal: iso(hail.hailFrom), grandine_al: null }]);
+  // le file in protezione a 60° si scostano dall'atteso: la misura è l'angolo di protezione
+  assert.equal(view.oggi.inclinazione.fuori_soglia, 100);
+  assert.deepEqual(view.file_ferme, []);
+  const after = maintenanceView(year, dayOf('2023-08-28').end - 1, { customer: false });
+  assert.equal(after.grandine[0].protezione_al, iso(hail.stowTo));
+  assert.equal(after.grandine[0].grandine_al, iso(hail.hailTo));
+});
+
+test('le tre funzioni servono la Manutenzione e il cliente non riceve le misure', async t => {
+  const release = process.env.SOLAR_OAK_PERFORMANCE_TEST_RELEASE ?? prepare().release;
+  const load = async name => (await import(pathToFileURL(path.join(release, 'functions', name, 'index.mjs')).href)).default;
+  const [cabina, performance, portal] = await Promise.all(['cabina-anno', 'performance-turno', 'portale-cliente'].map(load));
+  const site = 'demo-fossano-5mwp';
+  const origin = 'https://manutenzione-fossano.test';
+  const route = (name, query) => origin + '/.netlify/functions/' + name + '?' + query;
+  const states = [];
+  const outbound = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const action = url.split('/').at(-1);
+    const params = JSON.parse(options.body);
+    const role = options.headers.Authorization.split(' ')[1].split('.')[0];
+    if (action === 'fossano_accesso') return Response.json({ site, role });
+    if (action === 'fossano_ticket_operazioni') return Response.json({ ticket: params.p_ticket, action: params.p_action });
+    assert.equal(action, 'fossano_ticket_stati');
+    states.push(params);
+    return Response.json({ 'TRK-001': { claimed: true, owner: 'Operatore QA' } });
+  });
+  const get = (name, query, role) => new Request(route(name, query), { headers: !role ? {}
+    : name === 'portale-cliente' ? { Cookie: '__Host-solar-oak-portale=' + role + '.test.token' }
+      : { Authorization: 'Bearer ' + role + '.test.token' } });
+  const moment = 'manutenzione=1&giorno=2023-08-23&ora=12:00';
+
+  // Cabina senza gettone: la vista simulata, nessuna chiamata, nessun work
+  const open = await cabina(get('cabina-anno', moment));
+  assert.equal(open.status, 200);
+  const simulated = await open.json();
+  assert.equal(outbound.mock.calls.length, 0);
+  assert.equal(simulated.origin, 'simulazione');
+  assert.equal(simulated.work, undefined);
+  assert.equal(simulated.access, undefined);
+  assert.deepEqual(simulated, JSON.parse(JSON.stringify(maintenanceView(year, at('2023-08-23', '12:00'), { customer: false }))));
+  // giorno senza ora: fine di quel giorno, non il giorno dopo
+  assert.equal((await (await cabina(get('cabina-anno', 'manutenzione=1&giorno=2023-08-23'))).json()).oggi.giorno, '2023-08-23');
+  assert.equal((await (await cabina(get('cabina-anno', 'manutenzione=1&giorno=2023-08-23&ora=23:59'))).json()).oggi.giorno, '2023-08-23');
+  assert.equal((await cabina(get('cabina-anno', 'manutenzione=1&giorno=2024-01-01'))).status, 404);
+  assert.equal((await cabina(new Request(route('cabina-anno', moment), { method: 'POST' }))).status, 405);
+  assert.equal((await cabina(get('cabina-anno', moment + '&collaudo=cl06', 'operator'))).status, 400);
+  assert.equal(outbound.mock.calls.length, 0);
+
+  // Cabina pilota: accesso verificato, stati dei ticket della vista
+  assert.equal((await cabina(get('cabina-anno', moment + '&pilota=1'))).status, 401);
+  assert.equal((await cabina(get('cabina-anno', moment + '&pilota=1', 'client'))).status, 403);
+  const pilot = await (await cabina(get('cabina-anno', moment + '&pilota=1', 'operator'))).json();
+  assert.deepEqual(pilot.access, { site, role: 'operator' });
+  assert.deepEqual(pilot.work, { 'TRK-001': { claimed: true, owner: 'Operatore QA' } });
+  assert.deepEqual(states.at(-1), { p_refs: simulated.ticket.map(ticket => ticket.id), p_view: 'cabina' });
+
+  // Performance: dopo il suo controllo d'accesso, vista interna più work
+  assert.equal((await performance(get('performance-turno', moment, 'client'))).status, 403);
+  const analysis = await (await performance(get('performance-turno', moment, 'analyst'))).json();
+  assert.deepEqual(states.at(-1), { p_refs: simulated.ticket.map(ticket => ticket.id), p_view: 'performance' });
+  assert.deepEqual(analysis, { ...simulated, work: pilot.work });
+
+  // Portale: vista del cliente, senza misure e senza work
+  const calls = states.length;
+  assert.equal((await portal(get('portale-cliente', moment))).status, 401);
+  assert.equal((await portal(get('portale-cliente', moment, 'operator'))).status, 403);
+  const response = await portal(get('portale-cliente', moment, 'client'));
+  assert.equal(response.status, 200);
+  const corpo = await response.json();
+  assert.equal(states.length, calls);
+  assert.deepEqual(corpo.ticket.map(ticket => ticket.id), simulated.ticket.map(ticket => ticket.id));
+  assert.deepEqual(corpo.oggi, simulated.oggi);
+  for (const key of secret) assert.ok(!JSON.stringify(corpo).includes(key), key);
+  assert.equal(corpo.work, undefined);
+
+  // la gestione dei ticket accetta i nomi nuovi TRK-nnn e SFA-nnn, con lo stesso formato fisso
+  for (const id of ['TRK-001', 'SFA-032']) {
+    const managed = await cabina(get('cabina-anno', 'gestione=1&ticket=' + id, 'operator'));
+    assert.equal(managed.status, 200, id);
+    assert.deepEqual(await managed.json(), { ticket: id, action: 'read' });
+  }
+  for (const id of ['TRK-1', 'SFA-0321', 'GRA-001']) assert.equal((await cabina(get('cabina-anno', 'gestione=1&ticket=' + id, 'operator'))).status, 400, id);
+
+  // R2: la vista interna entra nel calendario per la Cabina, mai in quello del cliente
+  const calendar = await (await cabina(get('cabina-anno', 'giorno=2023-08-23&ora=12:00'))).json();
+  assert.deepEqual(calendar.maintenance, simulated);
+  const customerYear = await (await portal(get('portale-cliente', 'anno=1&giorno=2023-08-23&ora=12:00', 'client'))).json();
+  assert.equal(customerYear.day.date, '2023-08-23');
+  assert.equal(customerYear.maintenance, undefined);
+  for (const key of secret) assert.ok(!JSON.stringify(customerYear).includes(key), key);
+});

@@ -125,6 +125,12 @@ export default async function portaleCliente(request) {
     if (site !== siteId) return answer({ error: 'Parco non disponibile.' }, 404);
   }
   const replay = annual.playbackOf(url.searchParams);
+  if (url.searchParams.get('manutenzione') === '1') {
+    if (replay) return answer({ error: 'La Manutenzione non si apre durante il collaudo.' }, 400);
+    // vista del cliente: niente rilevazione, immagine né file ferme, e niente stato interno dei ticket
+    const view = annual.manutenzione(year, year.epoch, url, 'customer');
+    return view ? answer(view) : answer({ error: 'Giorno fuori dal calendario di Fossano.' }, 404);
+  }
   if (replay) {
     const demo = await annual.collaudo(replay === 'cl06-vento' ? cl06Wind : cl06, url, 'customer', project, authorization);
     return answer(demo.body || { error: demo.error }, demo.status);

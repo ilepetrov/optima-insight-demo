@@ -473,7 +473,7 @@
         ].filter(([, value]) => value !== undefined && value !== null && value !== '');
         const details = fields.map(([name, value]) => `<div><dt>${name}</dt><dd>${html(value)}</dd></div>`).join('');
         const view = state.annual;
-        const canLink = view && (workPanel ? /^(RESA-\d{2,3}|INV-\d{3})$/ : /^RESA-\d{2,3}$/).test(event.ticket);
+        const canLink = view && (workPanel ? /^(RESA-\d{2,3}|INV-\d{3}|TRK-\d{3}|SFA-\d{3})$/ : /^RESA-\d{2,3}$/).test(event.ticket);
         const ticket = canLink && window.SolarOakAnno.calendarHref(location.pathname + location.search, view, event.ticket)
           + (workPanel ? '#gestione-ticket' : '#scheda-verifica');
         const context = [event.missionId || event.ticket, event.sector && 'Settore ' + event.sector].filter(Boolean).join(' · ');

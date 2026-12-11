@@ -134,6 +134,9 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
     fs.writeFileSync(path.join(dir, 'cl06-vento-generato.cjs'), playback[1]);
     fs.copyFileSync(path.join(owner, 'netlify', 'lib', 'anno-fossano.cjs'), path.join(dir, 'anno-fossano.cjs'));
     fs.copyFileSync(tempo, path.join(dir, 'tempo-fossano.js'));
+    for (const name of ['manutenzione-fossano.cjs', 'fossano-tracker.js']) {
+      fs.copyFileSync(path.join(owner, 'netlify', 'lib', name), path.join(dir, name));
+    }
   }
   fs.writeFileSync(path.join(release, 'netlify.toml'), '[build]\n  publish = "public"\n  functions = "functions"\n\n[functions]\n  node_bundler = "esbuild"\n');
   fs.writeFileSync(path.join(publicDir, 'index.html'), `<!doctype html>
