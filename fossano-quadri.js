@@ -164,7 +164,8 @@
         byId('losses').innerHTML = `<ul class="loss-list">${labels.map((label, i) =>
           `<li class="${colors[i]}"><div><span>${label}</span><b>${kwh(view.today.losses[i])}</b></div>
           <meter aria-label="${label}" min="0" max="${maxLoss}" value="${Math.max(0, view.today.losses[i])}"></meter></li>`).join('')}</ul>`;
-        put('weather', `${view.payload.weather.solar} · ${view.payload.weather.rain} · Raffiche e distribuzione delle piogge modellate`);
+        const { solar, rain, events, grass } = view.payload.weather;
+        put('weather', [solar, rain, 'Raffiche e distribuzione delle piogge modellate', events, grass].filter(Boolean).join(' · '));
       } else put('completions', view.completedYear);
       const ordered = view.jobs.slice().reverse();
       const selected = preferred ? ordered.find(job => job.id === preferred || job.mission === preferred) : null;
