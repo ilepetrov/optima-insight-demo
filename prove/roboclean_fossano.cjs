@@ -17,7 +17,7 @@ function scenario(year, epoch) {
     startsAt: iso(slot.opens), endsAt: iso(slot.closes),
     at: iso(epoch + (job.at + year.quarter - year.start) / speed),
   };
-  return { decision, window: approvedWindow(decision, year.start, epoch) };
+  return { decision, window: approvedWindow(decision, year.start, epoch, speed) };
 }
 
 function inputForBoard(year, window) {

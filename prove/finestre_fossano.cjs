@@ -50,7 +50,9 @@ function interventionSlotsSql(year, epoch) {
     + '\n) as source(ticket, sector, rows, opens, closes, cutoff, gust);\n';
 }
 
-function approvedWindow(decision, yearStart, epoch) {
+// La decisione e' registrata in tempo reale: va convertita con la velocita' a cui l'anno girava allora.
+function approvedWindow(decision, yearStart, epoch, speed) {
+  if (!Number.isFinite(speed) || speed <= 0) throw new Error('approvedWindow: velocita\' di registrazione della decisione mancante');
   const opens = Date.parse(decision.startsAt);
   const closes = Date.parse(decision.endsAt);
   const approvedAt = yearStart + (Date.parse(decision.at) - epoch) * speed;

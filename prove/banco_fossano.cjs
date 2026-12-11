@@ -23,7 +23,7 @@ function buildComparison() {
     const receipt = { ticket: job.id, mission: job.mission, sector: slot.sector, rows: slot.rows,
       kind: i === 0 ? 'approve' : 'reschedule', startsAt: iso(slot.opens), endsAt: iso(slot.closes),
       at: iso(epoch + (job.at - base.start) / speed) };
-    const window = approvedWindow(receipt, base.start, epoch);
+    const window = approvedWindow(receipt, base.start, epoch, speed);
     const run = buildYear(meteo, length, { window });
     const mission = run.jobs.find(item => item.id === job.id);
     const evidence = mission.verificationSamples.filter(sample => sample.at + sample.minutes * 60000 <= until);

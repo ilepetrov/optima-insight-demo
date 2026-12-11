@@ -115,7 +115,7 @@ test('una riprogrammazione cambia esecuzione, produzione e verifica sulla stessa
 
 test('il vento successivo all’approvazione interrompe l’ordine senza creare un esito verificato', () => {
   const decision = receipt(alternative, 'reschedule', reference.at + 2 * baseline.quarter);
-  const window = approvedWindow(decision, baseline.start, epoch);
+  const window = approvedWindow(decision, baseline.start, epoch, speed);
   const firstHour = (alternative.opens - meteo.start) / 3600000;
   assert.equal(firstHour % 1, 0);
   const hours = [...meteo.hours];
@@ -142,9 +142,9 @@ test('il vento successivo all’approvazione interrompe l’ordine senza creare 
 
 test('il collaudo rifiuta decisioni tardive e assegnazioni appartenenti a un altro settore', () => {
   const decision = receipt(alternative, 'reschedule', reference.at);
-  assert.throws(() => approvedWindow({ ...decision, at: iso(wallTime(alternative.opens + baseline.quarter)) }, baseline.start, epoch),
+  assert.throws(() => approvedWindow({ ...decision, at: iso(wallTime(alternative.opens + baseline.quarter)) }, baseline.start, epoch, speed),
     /incompatibile con il calendario/);
-  const window = approvedWindow({ ...decision, sector: 'E' }, baseline.start, epoch);
+  const window = approvedWindow({ ...decision, sector: 'E' }, baseline.start, epoch, speed);
   assert.throws(() => buildYear(meteo, days, { window }), /non corrisponde al ticket/);
 });
 

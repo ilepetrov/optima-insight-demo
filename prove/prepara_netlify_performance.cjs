@@ -71,7 +71,7 @@ function buildDataset() {
 
 function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, boardReports } = {}) {
   if (!Number.isSafeInteger(epoch) || epoch <= 0) throw new Error('Origine del calendario non valida');
-  const window = decision ? approvedWindow(decision, meteo.start, epoch) : undefined;
+  const window = decision ? approvedWindow(decision, meteo.start, epoch, calendarSpeed) : undefined;
   const year = buildYear(meteo, days, { window, boardReports });
   fs.mkdirSync(work, { recursive: true });
   const release = fs.mkdtempSync(path.join(work, decision ? 'gemello-fossano-' : 'performance-netlify-'));
@@ -109,7 +109,7 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
   fs.writeFileSync(path.join(portalDir, 'turno-generato.mjs'), artifact);
   const calendar = 'module.exports=' + JSON.stringify({ ...year, epoch }) + ';\n';
   const playback = [cl06Board, cl06WindBoard].map(board => {
-    const window = approvedWindow(board.decision, meteo.start, Date.parse(launch.epochUtc));
+    const window = approvedWindow(board.decision, meteo.start, Date.parse(launch.epochUtc), board.speed);
     const timeline = buildYear(meteo, 32, { window, boardReports: board.reports });
     const days = timeline.days.slice(-2);
     const jobs = timeline.jobs.filter(job => job.mission === 'CL-06');
