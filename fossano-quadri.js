@@ -158,8 +158,8 @@
       if (internal) {
         put('expected', mwh(view.today.expected));
         put('gap', kwh(view.today.expected - view.today.export));
-        const labels = ['Sporco', 'Inverter', 'Limite di rete', 'Residuo'];
-        const colors = ['soil', 'inverter', 'grid', 'residual'];
+        const labels = ['Sporco', 'Inverter', 'Limite di rete', 'Residuo', 'Inseguitori'];
+        const colors = ['soil', 'inverter', 'grid', 'residual', 'tracker'];
         const maxLoss = Math.max(1, ...view.today.losses);
         byId('losses').innerHTML = `<ul class="loss-list">${labels.map((label, i) =>
           `<li class="${colors[i]}"><div><span>${label}</span><b>${kwh(view.today.losses[i])}</b></div>
