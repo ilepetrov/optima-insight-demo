@@ -416,7 +416,8 @@ tr.nuova td:first-child{box-shadow:inset 3px 0 0 #5ad07a}
 
       <section data-screen="triage" class="screen" id="triage" hidden>
         <div class="triage-workspace">
-          <article class="card"><header class="card-head"><div><h2>Triage e ticket</h2><p>Priorità, responsabile ed evidenza</p></div></header>
+          <article class="card"><header class="card-head"><div><h2>Triage e ticket</h2><p>Priorità, responsabile ed evidenza</p></div>
+            <a class="scheda-link" href="./manutenzione.html?da=cabina&amp;modalita=simulazione">Manutenzione simulata</a></header>
             <div class="card-content" id="ticket-list"></div></article>
           <article class="card ticket-work" id="gestione-ticket" aria-labelledby="work-title" hidden>
             <header class="card-head">
@@ -2162,6 +2163,7 @@ async function qAllarmi(){
   <div class="griglia due">
     <div class="card largo">
       <h2>Incidenti aperti</h2>
+      <p><a href="./manutenzione.html?da=cabina&amp;site=${encodeURIComponent(sito)}">Verifiche inclinazione e sfalcio</a></p>
       ${tabella(inc,[
         {t:'livello',v:r=>`<span class="pill ${r.level==='L3'?'male':r.level==='L2'?'attenzione':'info'}">${esc(r.level)}</span>`},
         {t:'quando',v:r=>dataora(r.detected_at)},

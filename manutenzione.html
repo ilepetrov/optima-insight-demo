@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f3f5f2">
+  <title>Manutenzione del parco · Solar OAK</title>
+  <link rel="icon" href="./icone/solar-oak-ufficiale.png">
+  <link rel="stylesheet" href="./performance.css">
+  <link rel="stylesheet" href="./solaroak-ui.css">
+  <link rel="stylesheet" href="./manutenzione.css">
+  <script src="./solaroak-tema.js" data-surface="manutenzione"></script>
+  <script src="./performance-config.js" defer></script>
+  <script src="./manutenzione.js" defer></script>
+</head>
+<body class="performance manutenzione">
+  <header class="topbar">
+    <a class="brand" id="ritorno" href="./ecosistema.html">
+      <img src="./icone/solar-oak-ufficiale.png" width="35" height="35" alt="">
+      <span><b>Solar OAK</b><small id="provenienza">Ecosistema</small></span>
+    </a>
+    <div class="top-actions">
+      <div class="theme-choice"><label for="theme">Tema</label><select id="theme" data-solaroak-theme><option value="light">Chiaro</option><option value="dark">Scuro</option></select></div>
+      <button id="esci" class="secondary" type="button" hidden>Esci</button>
+    </div>
+  </header>
+  <main>
+    <header class="maintenance-heading">
+      <h1 id="titolo" tabindex="-1">Manutenzione del parco</h1>
+      <p class="muted">Controllo dell’inclinazione dei pannelli e richieste di sfalcio.</p>
+      <p id="simulato" hidden>Dati simulati · Le azioni valgono solo in questa anteprima.</p>
+    </header>
+    <section id="accesso" class="panel login" aria-labelledby="accesso-titolo" hidden>
+      <h2 id="accesso-titolo">Accedi al tuo impianto</h2>
+      <form method="post" id="form-accesso">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" maxlength="254" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button id="entra" type="submit">Accedi</button>
+      </form>
+    </section>
+    <div id="strumenti" class="maintenance-toolbar" hidden>
+      <label for="parco">Impianto</label>
+      <select id="parco"></select>
+      <button id="aggiorna" class="secondary" type="button">Aggiorna</button>
+    </div>
+    <p id="stato" role="status" aria-live="polite"></p>
+    <div id="quadro" hidden>
+      <section class="panel box maintenance-coverage" aria-labelledby="copertura-titolo">
+        <header><h2 id="copertura-titolo">Verifiche giornaliere</h2></header>
+        <dl id="copertura"></dl>
+        <p id="ieri" class="muted"></p>
+      </section>
+      <section class="panel box maintenance-tickets" aria-labelledby="ticket-titolo">
+        <header>
+          <h2 id="ticket-titolo">Ticket di manutenzione</h2>
+          <select id="filtro" aria-label="Filtra i ticket per stato">
+            <option value="aperti">Aperti</option>
+            <option value="chiusi">Chiusi negli ultimi 30 giorni</option>
+          </select>
+        </header>
+        <p id="ticket-vuoti" class="muted"></p>
+        <ul id="ticket"></ul>
+      </section>
+    </div>
+  </main>
+  <template id="modello-ticket">
+    <li>
+      <details>
+        <summary>
+          <span><strong data-titolo></strong><small data-punto></small></span>
+          <span class="state" data-stato></span>
+        </summary>
+        <div class="maintenance-ticket-body">
+          <p data-data class="muted"></p>
+          <p data-motivo hidden></p>
+          <dl data-misure hidden></dl>
+          <p data-esito hidden></p>
+          <button data-prendi type="button" class="secondary" hidden>Prendi in carico</button>
+          <form data-chiudi hidden>
+            <label>Esito dell’intervento <textarea rows="2" maxlength="1000" required></textarea></label>
+            <button type="submit" class="secondary">Chiudi ticket</button>
+          </form>
+          <p data-errore role="alert" hidden></p>
+        </div>
+      </details>
+    </li>
+  </template>
+</body>
+</html>
