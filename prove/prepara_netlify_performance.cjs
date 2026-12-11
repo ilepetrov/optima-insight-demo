@@ -21,9 +21,10 @@ const publicAssets = [
   'performance.html', 'performance.css', 'performance.js', 'performance-dati.js', 'performance-config.js',
   'portale-cliente.html', 'portale-cliente.css', 'portale-cliente.js',
   'utenti.html', 'utenti.css', 'utenti.js', 'attiva-accesso.html', 'attiva-accesso.js',
+  'manutenzione.html', 'manutenzione.css', 'manutenzione.js',
   'fossano-anno.css', 'fossano-anno.js', 'fossano-verifica.js', 'fossano-quadri.js', 'cabina-fossano-anno.js',
   'ecosistema.html', 'ecosistema.css', 'ecosistema-moto.js', 'icone/ecosistema-marchio.png',
-  'icone/ecosistema-instrument.woff2', 'icone/ecosistema-font-OFL.txt',
+  'icone/ecosistema-instrument.woff2', 'icone/ecosistema-font-OFL.txt', 'icone/ecosistema-simulatore-societario.webp',
   'icone/ecosistema-3d-cabina.webp', 'icone/ecosistema-3d-performance.webp', 'icone/ecosistema-3d-portale.webp',
 ];
 
@@ -170,6 +171,10 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
 /attiva-accesso
   Content-Security-Policy: ${policy}
 /attiva-accesso.html
+  Content-Security-Policy: ${policy}
+/manutenzione
+  Content-Security-Policy: ${policy}
+/manutenzione.html
   Content-Security-Policy: ${policy}
 /ecosistema
   Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'

@@ -501,6 +501,15 @@ img { display: block; max-width: 100%; }
   font-weight: 550;
 }
 .hub-access a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.hub-access .simulator-link {
+  gap: .5rem;
+  padding-inline: .85rem;
+  border: 1px solid rgba(31, 56, 100, .2);
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 650;
+}
+.simulator-icon { flex: none; }
 
 /* ── Tablet verticale ────────────────────────────────────── */
 @media (min-width: 600px) {
