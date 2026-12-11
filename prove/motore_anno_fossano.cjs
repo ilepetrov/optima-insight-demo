@@ -1,11 +1,13 @@
 const plant = require('../cabina-simulazione.js');
+const { sunAt, trackerAngle, cosIncidence, TRACKER } = require('../netlify/lib/fossano-tracker.js');
 
 const quarter = 15 * 60000;
 const sections = plant.sites.length;
 const pairs = 8;
 const robotReserve = 22;
 const batteryUse = 2.3;
-const empty = () => ({ expected: 0, export: 0, recovery: 0, baseline: 0, losses: [0, 0, 0, 0] });
+// losses: sporco, inverter, limite di rete, residuo, inseguitori (fila ferma e protezione dalla grandine)
+const empty = () => ({ expected: 0, export: 0, recovery: 0, baseline: 0, losses: [0, 0, 0, 0, 0] });
 const sum = numbers => numbers.reduce((a, b) => a + b, 0);
 const add = (total, row) => ({
   expected: total.expected + row.expected, export: total.export + row.export,
@@ -19,17 +21,87 @@ const dateTime = new Intl.DateTimeFormat('sv-SE', {
 const round = number => Math.round(number * 10) / 10;
 const workMinutes = minute => minute >= 22 * 60 + 30 || minute < 4 * 60 + 30;
 const adverseWeather = (rain, air) => rain >= .5 || air <= 0;
+// Ora di Roma «AAAA-MM-GG HH:MM» in ms, con il fuso Europe/Rome (CET o CEST): null se quell'ora non esiste.
+const romeAt = label => [1, 2].map(hours => Date.parse(label.replace(' ', 'T') + ':00Z') - hours * 3600000)
+  .find(at => dateTime.format(at) === label) ?? null;
+// Angolo atteso, con il backtracking del database; sotto l'elevazione minima non c'è: null, mai 0.
+const expectedAngle = sun => sun.elevation >= TRACKER.minElevation ? trackerAngle(sun.elevation, sun.azimuth, TRACKER) : null;
 
-function generation(poa, air, soil, untreated, verified, derating, cap) {
+// Quota del poa che arriva su un piano fermo a `angle`. Il poa di PVGIS (trackingtype=1) è su un tracker che segue
+// il sole senza backtracking: la diretta si riporta in normale con la rotazione ideale (asse orizzontale, senza limiti),
+// si riproietta sul piano fermo; la diffusa resta uguale.
+function stillPlane(sun, poa, beam, angle) {
+  const e = sun.elevation * Math.PI / 180, az = (sun.azimuth - TRACKER.axisAzimuth) * Math.PI / 180;
+  const ideal = cosIncidence(sun, Math.atan2(Math.cos(e) * Math.sin(az), Math.sin(e)) * 180 / Math.PI);
+  if (poa <= 0 || ideal < .05) return 1; // notte o diretta non ricostruibile: nessuna correzione
+  return (beam / ideal * cosIncidence(sun, angle) + poa - beam) / poa;
+}
+
+// Erba simulata, non misurata (dichiarato in weather.grass): sei zone, crescita ogni mattina alle 08:00 di Roma
+// con la stagione e la pioggia NASA POWER dei 7 giorni prima, sfalcio la notte stessa sopra 25 cm.
+const grassZones = [...plant.sites.map((site, sector) => ({ id: site.id, sector, zone: 'sotto_moduli', label: 'Settore ' + site.id + ' · sotto i pannelli' })),
+  { id: 'PER', sector: null, zone: 'perimetro', label: 'Perimetro' }];
+const grassGrowth = [1, .9, 1.1, .95, 1.05, 1.2];
+const grassImage = (height, mown = false) => mown ? 'erba-tagliata.svg'
+  : height < 15 ? 'erba-bassa.svg' : height <= 25 ? 'erba-media.svg' : 'erba-alta.svg';
+
+function grassOf(days, precipitation) {
+  const heights = grassZones.map(() => 8);
+  const mornings = [], mowings = [], tickets = [];
+  days.forEach((day, index) => {
+    const at = romeAt(day.date + ' 08:00');
+    // nei primi 7 giorni dell'anno la somma è parziale: è gennaio, la stagione vale 0 e la pioggia non pesa
+    const rain = sum(precipitation.slice(Math.max(0, index - 7), index)) >= 5 ? 1 : .4;
+    const season = Math.max(0, Math.sin(Math.PI * (index + 1 - 60) / 245));
+    grassZones.forEach((_, zone) => { heights[zone] += season * rain * grassGrowth[zone]; });
+    mornings.push({ date: day.date, heights: heights.map(round) });
+    grassZones.forEach((zone, i) => {
+      const height = round(heights[i]);
+      if (height <= 25) return;
+      const id = 'SFA-' + String(mowings.length + 1).padStart(3, '0');
+      const closedAt = days[index + 1] ? romeAt(days[index + 1].date + ' 08:00') : null;
+      mowings.push({ id, zone: zone.id, at, mownAt: romeAt(day.date + ' 23:00'), closedAt, height });
+      tickets.push({ id, kind: 'sfalcio', point: zone.label, zone: zone.zone, sector: zone.sector, at, closedAt, mission: null,
+        reading: { reason: 'altezza_vegetazione', at, value: height, reference: null, threshold: 25,
+          evidence: 'SIM-CAM-' + zone.id + '-' + day.date, image: grassImage(height) } });
+      heights[i] = 6; // sfalcio delle 23:00: fino alla mattina dopo non si misura
+    });
+  });
+  return { grass: { zones: grassZones, mornings, mowings }, tickets };
+}
+
+// TRK-001: si apre al primo quarto d'ora misurato (sole ≥ minElevation) fuori tolleranza, si chiude al primo quarto
+// d'ora misurato da `to` in poi, quando la fila insegue di nuovo e la misura torna l'atteso (scostamento 0).
+function stuckTicket(event, end) {
+  let opened = null;
+  for (let at = event.from; at < end; at += quarter) {
+    const expected = expectedAngle(sunAt(at));
+    if (expected === null) continue;
+    if (at >= event.to) return opened && { ...opened, closedAt: at };
+    if (!opened && Math.abs(event.angle - expected) > TRACKER.tolerance) {
+      opened = { id: event.id, kind: 'inclinazione', point: 'Fila ' + event.row, zone: 'moduli', sector: event.sector, at, closedAt: null,
+        mission: null, reading: { reason: 'scostamento_angolare', at, value: event.angle, reference: expected,
+          threshold: TRACKER.tolerance, evidence: null, image: null } };
+    }
+  }
+  return opened;
+}
+
+// `tracking`: quota del riferimento di ogni settore dopo fila ferma o protezione (1 = inseguimento regolare).
+// Lo sporco si conta sul riferimento ideale, gli inseguitori prendono il resto: così la quinta voce non sporca la prima.
+// Baseline e confirmed (recupero da pulizia) partono dal riferimento già corretto.
+function generation(poa, air, soil, untreated, verified, derating, cap, tracking) {
   const module = air + poa * .024;
   const reference = Math.round(Math.min(900000, poa * 1000 * (1 - .0035 * (module - 25)) * .967) / 4);
-  const raw = soil.map(value => Math.round(reference * (1 - value)));
+  const corrected = tracking.map(share => Math.round(reference * share));
+  const clean = soil.map(value => Math.round(reference * (1 - value)));
+  const raw = soil.map((value, i) => Math.round(corrected[i] * (1 - value)));
   const inverter = raw.map((value, i) => Math.round(value * derating[i]));
   const available = inverter.map(value => Math.round(value * .994));
   const beforeCap = sum(available);
   const exportWh = Math.min(beforeCap, cap);
   const alternative = state => Math.min(cap, sum(state.map((value, i) =>
-    Math.round(Math.round(Math.round(reference * (1 - value)) * derating[i]) * .994))));
+    Math.round(Math.round(Math.round(corrected[i] * (1 - value)) * derating[i]) * .994))));
   const baseline = alternative(untreated);
   const expected = reference * sections;
   const ratio = beforeCap ? exportWh / beforeCap : 1;
@@ -37,13 +109,14 @@ function generation(poa, air, soil, untreated, verified, derating, cap) {
   return {
     expected, export: exportWh, baseline, recovery: Math.max(0, confirmed - baseline),
     verifying: Math.max(0, exportWh - confirmed),
-    losses: [expected - sum(raw), sum(raw) - sum(inverter), beforeCap - exportWh, sum(inverter) - beforeCap],
+    losses: [expected - sum(clean), sum(raw) - sum(inverter), beforeCap - exportWh, sum(inverter) - beforeCap, sum(clean) - sum(raw)],
     inverters: available.map(value => Math.round(value * ratio)),
   };
 }
 
-function buildYear(meteo, length = 365, { window, boardReports } = {}) {
-  if (meteo.year !== 2023 || meteo.hours.length !== 8760 || meteo.precipitation.length !== 365
+// maintenanceEvents: false serve solo alle prove (l'anno senza fila ferma né grandine); il sito usa il default.
+function buildYear(meteo, length = 365, { window, boardReports, maintenanceEvents = true } = {}) {
+  if (meteo.year !== 2023 || meteo.hours.length !== 8760 || meteo.beam?.length !== 8760 || meteo.precipitation.length !== 365
     || !Number.isInteger(length) || length < 1 || length > 365) {
     throw new Error('Calendario o copertura meteo incompleti');
   }
@@ -54,6 +127,29 @@ function buildYear(meteo, length = 365, { window, boardReports } = {}) {
     || boardReports.some(report => report.startedAt !== window.opens))) {
     throw new Error('Rapporti RoboClean privi della finestra di riferimento');
   }
+  const rows = plant.sites.flatMap((site, sector) => site.rows.map(row => ({ id: row.id, sector })));
+  // Eventi simulati e dichiarati (progetto § 7.3): una fila ferma e una grandinata con le file in protezione.
+  const stuck = [], hail = [];
+  if (maintenanceEvents) {
+    const from = romeAt('2023-08-22 09:00'), sun = sunAt(from);
+    stuck.push({ id: 'TRK-001', row: 'F031', sector: rows.find(row => row.id === 'F031').sector, from,
+      to: romeAt('2023-08-24 11:00'), angle: round(trackerAngle(sun.elevation, sun.azimuth, TRACKER)) });
+    // la grandine cade il giorno di agosto con più pioggia nei dati NASA POWER
+    const dates = meteo.precipitation.map((_, i) => dateTime.format(meteo.start + i * 86400000 + 12 * 3600000).slice(0, 10));
+    const wettest = dates.reduce((best, date, i) => date.slice(5, 7) === '08'
+      && (best < 0 || meteo.precipitation[i] > meteo.precipitation[best]) ? i : best, -1);
+    const at = time => romeAt(dates[wettest] + ' ' + time);
+    hail.push({ id: 'GRA-001', warnedAt: at('15:30'), stowFrom: at('15:30'), stowTo: at('17:45'), hailFrom: at('16:00'), hailTo: at('17:30') });
+  }
+  function tracking(at, poa, beam) {
+    const shares = Array(sections).fill(1);
+    const storm = hail.some(event => at >= event.stowFrom && at < event.stowTo);
+    const row = stuck.find(event => at >= event.from && at < event.to);
+    if (storm) return shares.map(() => stillPlane(sunAt(at), poa, beam, TRACKER.stow));
+    if (row) shares[row.sector] = 1 - (1 - stillPlane(sunAt(at), poa, beam, row.angle)) / plant.sites[row.sector].rows.length;
+    return shares;
+  }
+
   const initial = [.014, .018, .059, .017, .023];
   const soil = [...initial], untreated = [...initial], verified = [...initial];
   const battery = [91, 88];
@@ -196,7 +292,7 @@ function buildYear(meteo, length = 365, { window, boardReports } = {}) {
     }
     const cap = day % 11 < 2 && minute >= 11 * 60 + 30 && minute < 14 * 60 && poa > 500 ? 520000 : 1125000;
     const derating = Array.from({ length: sections }, (_, i) => currentFault?.sector === i ? .55 : 1);
-    const power = generation(poa, air, soil, untreated, verified, derating, cap);
+    const power = generation(poa, air, soil, untreated, verified, derating, cap, tracking(at, poa, meteo.beam[Math.floor(index / 4)]));
     const missing = day % 19 === 6 && minute >= 630 && minute < 690 ? (day % sections) : -1;
     currentDay.samples.push({ ...power, poa, air, gust, rain: round(rain), cap, alarm: currentFault?.sector ?? -1, missing,
       job: currentJob ? jobs.length - 1 : -1, pairs: currentJob?.progress ?? 0, working, battery: battery.map(round) });
@@ -239,9 +335,13 @@ function buildYear(meteo, length = 365, { window, boardReports } = {}) {
   currentDay.end = end;
   annual = add(annual, currentDay.totals);
   months.at(-1).totals = add(monthly, currentDay.totals);
-  return { version: 'fossano-anno-2023-v1', year: meteo.year, start: meteo.start, end, quarter, days, months, jobs, faults, totals: annual,
+  const { grass, tickets } = grassOf(days, meteo.precipitation);
+  const happened = stuck.filter(event => event.from < end);
+  const maintenance = { tracker: TRACKER, stuck: happened, hail: hail.filter(event => event.warnedAt < end), grass,
+    tickets: [...happened.map(event => stuckTicket(event, end)).filter(Boolean), ...tickets].sort((a, b) => a.at - b.at), rows };
+  return { version: 'fossano-anno-2023-tracker-v1', year: meteo.year, start: meteo.start, end, quarter, days, months, jobs, faults, totals: annual,
     site: { id: 'demo-fossano-5mwp', name: 'Fossano (CN)', mwp: plant.ratedMwp, nominalAc: plant.nominalAc, rows: 100 },
-    weather: { solar: meteo.radiationSource, rain: meteo.rainSource } };
+    weather: { solar: meteo.radiationSource, rain: meteo.rainSource, grass: 'Crescita dell’erba simulata, non misurata' }, maintenance };
 }
 
-module.exports = { buildYear, add, empty, workMinutes, adverseWeather, robotReserve, batteryUse };
+module.exports = { buildYear, add, empty, workMinutes, adverseWeather, robotReserve, batteryUse, grassImage };
