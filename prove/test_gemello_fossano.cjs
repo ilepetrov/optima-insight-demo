@@ -147,3 +147,16 @@ test('il collaudo rifiuta decisioni tardive e assegnazioni appartenenti a un alt
   const window = approvedWindow({ ...decision, sector: 'E' }, baseline.start, epoch);
   assert.throws(() => buildYear(meteo, days, { window }), /non corrisponde al ticket/);
 });
+
+test('le file di Fossano sono nord-sud e stanno nei loro settori', () => {
+  const { sites, rowPitch } = require('../cabina-simulazione.js');
+  for (const site of sites) for (const row of site.rows) {
+    assert.equal(row.a[0], row.b[0]);
+    assert.ok(row.a[0] >= site.x && row.b[0] + 2 * 1.956 <= site.x + site.width);
+    assert.ok(row.a[1] >= site.y && row.b[1] <= site.y + site.depth);
+  }
+  // Tolleranza: in virgola mobile 41,8 − 32 dà 9,799999999999997, non 9,8.
+  assert.ok(Math.abs(sites[0].rows[2].a[0] - sites[0].rows[0].a[0] - rowPitch) < 1e-9);
+  const { TRACKER } = require('../netlify/lib/fossano-tracker.js');
+  assert.equal(TRACKER.gcr, (2 * require('../cabina-simulazione.js').stripWidth) / rowPitch);
+});

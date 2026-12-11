@@ -653,13 +653,20 @@
             const points = quad(site.x, site.y, site.width, site.depth);
             shape(points, night ? '#344e45' : '#728a5f', emphasis || (night ? '#5c765f' : '#94a778'), picked ? 2.5 : .8);
             for (const row of site.rows) {
-              const [x, y] = row.a;
-              const length = row.b[0] - x;
+              // Fila lungo il vettore a→b, spessore 3,5 sulla perpendicolare: per le file nord-sud
+              // (a a nord, b a sud) verso est, dove stanno le due fasce.
+              const length = Math.hypot(row.b[0] - row.a[0], row.b[1] - row.a[1]);
+              const along = [(row.b[0] - row.a[0]) / length, (row.b[1] - row.a[1]) / length];
+              const at = (part, offset) => [row.a[0] + along[0] * length * part + along[1] * offset,
+                row.a[1] + along[1] * length * part - along[0] * offset];
               const cleaned = state.cleaned.has(row.id);
               const control = annual ? state.control.has(row.id) : row.control;
-              const face = (part, offset) => project([x + length * part, y + offset], 2.4 - offset * .3);
+              const face = (part, offset) => project(at(part, offset), 2.4 - offset * .3);
               const rail = [face(0, 0), face(1, 0), face(1, 3.5), face(0, 3.5)];
-              shape(quad(x + 1.2, y + 1.5, length, 3.5), '#183a3065');
+              shape([[0, 0], [1, 0], [1, 3.5], [0, 3.5]].map(([part, offset]) => {
+                const [x, y] = at(part, offset);
+                return project([x + 1.2, y + 1.5]);
+              }), '#183a3065');
               shape(rail, cleaned ? '#60bc98' : control ? '#82b9db' : panels, night ? '#718ba170' : '#a9c3d292', .7);
               if (zoom >= .62) {
                 for (let module = 1; module < 10; module++) {
@@ -668,7 +675,8 @@
                 if (zoom > 1.1) line([face(0, 1.75), face(1, 1.75)], '#d5e3ed3c', .55);
               }
             }
-            const label = project([site.x + 86, site.y + 12], 3);
+            // Le file nord-sud occupano tutta la larghezza: l'etichetta va nell'angolo nord-est, sopra le teste.
+            const label = project([site.x + 97, site.y + 3], 3);
             sectorHits.push({ id: site.id, x: label[0], y: label[1], points });
             ellipse(...label, 11.5, 11.5, emphasis || '#152a3e');
             ctx.fillStyle = emphasis ? '#172a3c' : '#f0f5fa';
@@ -696,7 +704,8 @@
           building(326, 191, 15, 17, 9, '#d0deda');
           for (const [x, y] of homes) building(x - 4, y - 3, 8, 6, 2, '#718d92');
           for (const [index, site] of sites.entries()) {
-            building(site.x + 4, site.y + 3, 10, 7, 5, power.signals[index].alarm ? '#eeae98' : '#b4c8c5');
+            // Cabina di settore nel margine nord, staccata dalla testa della prima colonna di file.
+            building(site.x + 4, site.y + 1, 10, 6, 5, power.signals[index].alarm ? '#eeae98' : '#b4c8c5');
           }
           const trees = Array.from({ length: 18 }, (_, i) => [16 + 19 * i, 10 + (i % 3) * 2])
             .concat(Array.from({ length: 13 }, (_, i) => [9 + (i % 4) * 2, 27 + 23 * i]),

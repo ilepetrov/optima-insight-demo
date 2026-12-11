@@ -97,8 +97,11 @@
           const row = working && active ? sites[active.sector].rows[i * 8 + sample.pairs] : null;
           const status = active?.stage.status;
           const phase = row ? 'Pulizia' : status?.startsWith('Sospeso') ? status : 'In base';
-          const x = row ? row.a[0] + (row.b[0] - row.a[0]) * (sample.pairs % 2 ? 1 - frac : frac) : baseX;
-          return { id: names[i], x, y: row ? row.a[1] : baseY, phase, row: row?.id, missionId: active?.mission,
+          // Lungo la fila, qualunque sia la sua direzione: una fila da a verso b, la successiva da b verso a.
+          const t = sample.pairs % 2 ? 1 - frac : frac;
+          const x = row ? row.a[0] + (row.b[0] - row.a[0]) * t : baseX;
+          const y = row ? row.a[1] + (row.b[1] - row.a[1]) * t : baseY;
+          return { id: names[i], x, y, phase, row: row?.id, missionId: active?.mission,
             battery: Math.min(100, sample.battery[i] + frac * (working ? -2.3 : 1.8)),
             mode: row ? 'Pulizia a secco' : 'Sosta', used: active ? sample.pairs * .575 : 0,
             report };
