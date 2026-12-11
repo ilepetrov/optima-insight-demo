@@ -3,7 +3,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { pathToFileURL } = require('node:url');
 const { prepare } = require('./prepara_netlify_performance.cjs');
-const { cl06, speed, wind } = require('../netlify/lib/anno-fossano.cjs');
+const { cl06, replaySpeed, wind } = require('../netlify/lib/anno-fossano.cjs');
 const { position } = require('../netlify/lib/tempo-fossano.js');
 const { record } = require('../fossano-verifica.js');
 
@@ -38,7 +38,7 @@ test('lo stesso accesso avvia CL-06 e mantiene le tre piattaforme sullo stesso c
   assert.equal(clockReads, 0);
 
   const readings = async simulatedAt => {
-    now = anchor + (simulatedAt - cl06.from) / speed;
+    now = anchor + (simulatedAt - cl06.from) / replaySpeed;
     return scan();
   };
   async function scan() {
