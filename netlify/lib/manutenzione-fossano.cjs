@@ -14,15 +14,17 @@ function expectedAt(at) {
   return sun.elevation < TRACKER.minElevation ? null : trackerAngle(sun.elevation, sun.azimuth, TRACKER);
 }
 
-// Lettura di una fila in un quarto d'ora: senza atteso non c'è misura; nel settore senza dati la misura manca.
-// Misura = angolo fermo, di protezione o atteso. `expected` si passa già calcolato per non rifarlo fila per fila.
-function reading(run, row, at, sample, expected = expectedAt(at)) {
-  if (expected === null) return { expected: null, value: null };
-  if (sample.missing === row.sector) return { expected, value: null };
+// Lettura di una fila in un quarto d'ora: senza sole sopra la soglia non c'è misura; nel settore senza dati la
+// misura manca. Riferimento: l'angolo comandato. Decisione R21: in protezione dalla grandine la piattaforma ha
+// comandato TRACKER.stow, e una fila a 60° è in regola; fuori dalla protezione è l'angolo d'inseguimento.
+// Misura = angolo fermo se la fila è bloccata, altrimenti il riferimento. `tracking` si passa già calcolato.
+function reading(run, row, at, sample, tracking = expectedAt(at)) {
+  if (tracking === null) return { expected: null, value: null };
   const { stuck, hail } = run.maintenance;
+  const expected = hail.some(event => at >= event.stowFrom && at < event.stowTo) ? TRACKER.stow : tracking;
+  if (sample.missing === row.sector) return { expected, value: null };
   const still = stuck.find(event => event.row === row.id && at >= event.from && at < event.to);
-  const stowed = hail.some(event => at >= event.stowFrom && at < event.stowTo);
-  return { expected, value: still ? still.angle : stowed ? TRACKER.stow : expected };
+  return { expected, value: still ? still.angle : expected };
 }
 
 // Verifiche del giorno fino ad `at`: si contano le letture dei quarti d'ora iniziati entro `at`;
@@ -32,10 +34,10 @@ function coverage(run, day, at) {
   const verified = new Set(), outside = new Set();
   day.samples.forEach((sample, i) => {
     const start = day.start + i * run.quarter;
-    const expected = start > at ? null : expectedAt(start);
-    if (expected === null) return;
+    const tracking = start > at ? null : expectedAt(start);
+    if (tracking === null) return;
     for (const row of rows) {
-      const { value } = reading(run, row, start, sample, expected);
+      const { expected, value } = reading(run, row, start, sample, tracking);
       if (value === null) continue;
       verified.add(row.id);
       if (Math.abs(value - expected) > TRACKER.tolerance) outside.add(row.id);

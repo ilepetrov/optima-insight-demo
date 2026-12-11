@@ -244,15 +244,37 @@ test('a fine anno la vista esce sull’ultimo giorno, e il primo giorno non ha u
 });
 
 test('la grandine del 28 agosto alle 16:00 è in corso: la fine non si conosce ancora', () => {
-  const view = maintenanceView(year, at('2023-08-28', '16:00'), { customer: false });
+  const now = at('2023-08-28', '16:00');
+  const view = maintenanceView(year, now, { customer: false });
   assert.deepEqual(view.grandine, [{ id: 'GRA-001', avviso_il: iso(hail.warnedAt), protezione_dal: iso(hail.stowFrom),
     protezione_al: null, grandine_dal: iso(hail.hailFrom), grandine_al: null }]);
-  // le file in protezione a 60° si scostano dall'atteso: la misura è l'angolo di protezione
-  assert.equal(view.oggi.inclinazione.fuori_soglia, 100);
+  // R21: in protezione il riferimento è l'angolo comandato dalla piattaforma; le 100 file a 60° sono in regola
+  assert.deepEqual(view.oggi.inclinazione, { previsti: 100, verificati: 100, fuori_soglia: 0 });
   assert.deepEqual(view.file_ferme, []);
-  const after = maintenanceView(year, dayOf('2023-08-28').end - 1, { customer: false });
+  const day = dayOf('2023-08-28');
+  const sample = day.samples[(now - day.start) / year.quarter];
+  const sun = sunAt(now);
+  assert.ok(Math.abs(TRACKER.stow - trackerAngle(sun.elevation, sun.azimuth, TRACKER)) > TRACKER.tolerance,
+    'alle 16:00 la protezione deve stare lontana dall’inseguimento');
+  for (const row of maintenance.rows) {
+    assert.deepEqual(reading(year, row, now, sample), { expected: TRACKER.stow, value: TRACKER.stow }, row.id);
+  }
+  const after = maintenanceView(year, day.end - 1, { customer: false });
   assert.equal(after.grandine[0].protezione_al, iso(hail.stowTo));
   assert.equal(after.grandine[0].grandine_al, iso(hail.hailTo));
+  assert.equal(after.oggi.inclinazione.fuori_soglia, 0);
+});
+
+test('in protezione è fuori soglia la fila che non raggiunge l’angolo comandato', () => {
+  const now = at('2023-08-28', '16:00');
+  const blocked = { ...year, maintenance: { ...maintenance, stuck: [{ ...stuck, from: hail.stowFrom, to: hail.stowTo }] } };
+  const view = maintenanceView(blocked, now, { customer: false });
+  assert.deepEqual(view.oggi.inclinazione, { previsti: 100, verificati: 100, fuori_soglia: 1 });
+  assert.deepEqual(view.file_ferme, ['F031']);
+  const day = dayOf('2023-08-28');
+  const f031 = maintenance.rows.find(row => row.id === 'F031');
+  assert.deepEqual(reading(blocked, f031, now, day.samples[(now - day.start) / year.quarter]),
+    { expected: TRACKER.stow, value: stuck.angle });
 });
 
 test('le tre funzioni servono la Manutenzione e il cliente non riceve le misure', async t => {
