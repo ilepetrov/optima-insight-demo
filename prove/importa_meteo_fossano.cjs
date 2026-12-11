@@ -2,10 +2,20 @@ const { readFileSync } = require('node:fs');
 
 // Uso: importa_meteo_fossano.cjs <pvgis.json> <nasa-power.json>
 //      importa_meteo_fossano.cjs <pvgis.json> --pioggia-da <meteo-esistente.json>
+//
+// Fonte del sole: PVGIS 5.3 (servizio pubblico del Centro comune di ricerca), ERA5, tracker
+// monoassiale orizzontale nord-sud, con le componenti. File scaricato con:
+//   https://re.jrc.ec.europa.eu/api/v5_3/seriescalc?lat=44.55&lon=7.73&raddatabase=PVGIS-ERA5&startyear=2022&endyear=2023&trackingtype=1&components=1&outputformat=json
+// Servono DUE anni (2022-2023) anche se se ne usa uno: l'anno simulato parte alla mezzanotte
+// italiana (start = 2022-12-31 23:00 UTC), e l'ora 0 puo' venire solo dalla riga del 2022-12-31
+// 23:30 UTC, che con startyear=2023 non c'e'. Le righe fuori dall'anno vengono scartate.
+// PVGIS data ogni riga a hh:30 UTC (campione a meta' dell'ora hh:00-hh+1:00): l'importatore
+// legge solo l'ora hh e riempie l'ora che comincia a hh:00 UTC; l'indice i dell'anno e' l'ora
+// che comincia a start + i ore.
 const [, , pvgis, second, third] = process.argv;
 const rainFromMeteo = second === '--pioggia-da';
 if (!pvgis || !second || (rainFromMeteo && !third)) {
-  throw new Error('Specifica il JSON di PVGIS e NASA POWER, oppure --pioggia-da <file meteo>');
+  throw new Error('Specifica il JSON di PVGIS e, per la pioggia, il JSON di NASA POWER oppure --pioggia-da <file meteo>');
 }
 
 const solar = JSON.parse(readFileSync(pvgis, 'utf8'));
