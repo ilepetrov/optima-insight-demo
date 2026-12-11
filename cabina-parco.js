@@ -661,7 +661,8 @@
                 row.a[1] + along[1] * length * part - along[0] * offset];
               const cleaned = state.cleaned.has(row.id);
               const control = annual ? state.control.has(row.id) : row.control;
-              const face = (part, offset) => project(at(part, offset), 2.4 - offset * .3);
+              // Piatte: il tracker ruota durante il giorno, un'inclinazione fissa mostrerebbe un angolo falso.
+              const face = (part, offset) => project(at(part, offset), 2.4);
               const rail = [face(0, 0), face(1, 0), face(1, 3.5), face(0, 3.5)];
               shape([[0, 0], [1, 0], [1, 3.5], [0, 3.5]].map(([part, offset]) => {
                 const [x, y] = at(part, offset);

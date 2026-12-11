@@ -160,3 +160,27 @@ test('le file di Fossano sono nord-sud e stanno nei loro settori', () => {
   const { TRACKER } = require('../netlify/lib/fossano-tracker.js');
   assert.equal(TRACKER.gcr, (2 * require('../cabina-simulazione.js').stripWidth) / rowPitch);
 });
+
+test('nella vista dell’anno ogni RoboClean percorre le sue file senza salti', () => {
+  const fs = require('node:fs'), vm = require('node:vm');
+  const plant = require('../cabina-simulazione.js');
+  const window = { SolarOakAnno: {}, SolarOakDemo: plant };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cabina-fossano-anno.js'), 'utf8'), { window });
+  const { cleaningPoint } = window.SolarOakCabinaAnno;
+  for (const site of plant.sites) for (const unit of [0, 1]) {
+    const worked = [];
+    for (let pairs = 0; pairs < 8; pairs++) {
+      const start = cleaningPoint(site.rows, unit, pairs, 0), end = cleaningPoint(site.rows, unit, pairs, 1);
+      const { a, b } = start.row;
+      assert.equal(end.row, start.row);
+      assert.ok(Math.abs(Math.hypot(end.x - start.x, end.y - start.y) - Math.hypot(b[0] - a[0], b[1] - a[1])) < 1e-9);
+      if (pairs) {
+        const before = cleaningPoint(site.rows, unit, pairs - 1, 1);
+        assert.ok(Math.hypot(start.x - before.x, start.y - before.y) <= plant.rowPitch + 1e-9,
+          site.id + ' RoboClean ' + unit + ': salto prima di ' + start.row.id);
+      }
+      worked.push(start.row.id);
+    }
+    assert.deepEqual(worked.sort(), site.rows.slice(unit * 8, unit * 8 + 8).map(row => row.id));
+  }
+});

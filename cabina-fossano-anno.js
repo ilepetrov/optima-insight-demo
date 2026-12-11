@@ -70,6 +70,18 @@
     };
   }
 
+  // Fila e posizione del RoboClean `unit` nel quarto d'ora di pulizia `pairs`, a `frac` del quarto d'ora.
+  // Le otto file del robot sono quattro colonne (fila 2c a nord, 2c + 1 a sud, a→b verso sud): le percorre
+  // a serpentina, verso sud nelle colonne pari e verso nord nelle dispari. La fine di una fila è a 3 m
+  // dall'inizio della successiva, o a un passo fra colonne quando cambia colonna.
+  function cleaningPoint(rows, unit, pairs, frac) {
+    const column = unit * 4 + Math.floor(pairs / 2);
+    const north = column % 2 === 1;
+    const row = rows[2 * column + (north ? 1 - pairs % 2 : pairs % 2)];
+    const t = north ? 1 - frac : frac;
+    return { row, x: row.a[0] + (row.b[0] - row.a[0]) * t, y: row.a[1] + (row.b[1] - row.a[1]) * t };
+  }
+
   function source(connection) {
     let last, state;
     return {
@@ -94,14 +106,11 @@
               battery: reading.battery, missionId: active.mission, mode: 'Software di bordo in simulazione',
               used: arrived ? received.missionKwh : null, report };
           }
-          const row = working && active ? sites[active.sector].rows[i * 8 + sample.pairs] : null;
+          const point = working && active ? cleaningPoint(sites[active.sector].rows, i, sample.pairs, frac) : null;
+          const row = point?.row;
           const status = active?.stage.status;
           const phase = row ? 'Pulizia' : status?.startsWith('Sospeso') ? status : 'In base';
-          // Lungo la fila, qualunque sia la sua direzione: una fila da a verso b, la successiva da b verso a.
-          const t = sample.pairs % 2 ? 1 - frac : frac;
-          const x = row ? row.a[0] + (row.b[0] - row.a[0]) * t : baseX;
-          const y = row ? row.a[1] + (row.b[1] - row.a[1]) * t : baseY;
-          return { id: names[i], x, y, phase, row: row?.id, missionId: active?.mission,
+          return { id: names[i], x: point ? point.x : baseX, y: point ? point.y : baseY, phase, row: row?.id, missionId: active?.mission,
             battery: Math.min(100, sample.battery[i] + frac * (working ? -2.3 : 1.8)),
             mode: row ? 'Pulizia a secco' : 'Sosta', used: active ? sample.pairs * .575 : 0,
             report };
@@ -157,5 +166,5 @@
     return { ...source(connection), access: connection.frame().payload.access, stop: connection.stop, work, handover, trials, period };
   }
 
-  window.SolarOakCabinaAnno = { open };
+  window.SolarOakCabinaAnno = { open, cleaningPoint };
 })();
