@@ -53,7 +53,7 @@
     return {
       annual: view, job, cases, events, reports, turn: day.start, lastSample: view.ledgerTime, energy: view.today.export / 1000000,
       cleaned: new Set(job?.board ? job.board.rows.filter(row => row.at <= end).map(row => row.id)
-        : chosen?.rows.slice(0, job.stage.rows).map(row => row.id) || []),
+        : chosen ? cleanedRows(chosen.rows, job.stage.rows) : []),
       control: new Set(chosen?.rows.slice(16).map(row => row.id) || []),
       power: { expected, exported, signals, restricted: sample.losses[2] > 0, curtailedMw: sample.losses[2] / 250000 },
       weather: { poa: sample.poa, air: sample.air, gust: sample.gust, module: sample.air + sample.poa * .024,
@@ -80,6 +80,12 @@
     const row = rows[2 * column + (north ? 1 - pairs % 2 : pairs % 2)];
     const t = north ? 1 - frac : frac;
     return { row, x: row.a[0] + (row.b[0] - row.a[0]) * t, y: row.a[1] + (row.b[1] - row.a[1]) * t };
+  }
+
+  // Le `count` file già pulite: per ogni RoboClean le prime delle sue otto, nell'ordine di cleaningPoint.
+  // Si alternano i due robot, quindi le file sono sempre `count`.
+  function cleanedRows(rows, count) {
+    return Array.from({ length: count }, (_, n) => cleaningPoint(rows, n % 2, Math.floor(n / 2), 0).row.id);
   }
 
   function source(connection) {
@@ -166,5 +172,5 @@
     return { ...source(connection), access: connection.frame().payload.access, stop: connection.stop, work, handover, trials, period };
   }
 
-  window.SolarOakCabinaAnno = { open, cleaningPoint };
+  window.SolarOakCabinaAnno = { open, cleaningPoint, cleanedRows };
 })();

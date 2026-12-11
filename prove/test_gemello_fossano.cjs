@@ -161,12 +161,17 @@ test('le file di Fossano sono nord-sud e stanno nei loro settori', () => {
   assert.equal(TRACKER.gcr, (2 * require('../cabina-simulazione.js').stripWidth) / rowPitch);
 });
 
-test('nella vista dell’anno ogni RoboClean percorre le sue file senza salti', () => {
+// La vista dell'anno della Cabina è uno script del browser: lo si carica con un window finto.
+function cabinaAnno() {
   const fs = require('node:fs'), vm = require('node:vm');
-  const plant = require('../cabina-simulazione.js');
-  const window = { SolarOakAnno: {}, SolarOakDemo: plant };
+  const window = { SolarOakAnno: {}, SolarOakDemo: require('../cabina-simulazione.js') };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cabina-fossano-anno.js'), 'utf8'), { window });
-  const { cleaningPoint } = window.SolarOakCabinaAnno;
+  return window.SolarOakCabinaAnno;
+}
+
+test('nella vista dell’anno ogni RoboClean percorre le sue file senza salti', () => {
+  const plant = require('../cabina-simulazione.js');
+  const { cleaningPoint } = cabinaAnno();
   for (const site of plant.sites) for (const unit of [0, 1]) {
     const worked = [];
     for (let pairs = 0; pairs < 8; pairs++) {
@@ -182,5 +187,20 @@ test('nella vista dell’anno ogni RoboClean percorre le sue file senza salti', 
       worked.push(start.row.id);
     }
     assert.deepEqual(worked.sort(), site.rows.slice(unit * 8, unit * 8 + 8).map(row => row.id));
+  }
+});
+
+test('nella vista dell’anno le file verdi sono quelle già pulite da ciascun RoboClean', () => {
+  const { sites } = require('../cabina-simulazione.js');
+  const { cleaningPoint, cleanedRows } = cabinaAnno();
+  for (const site of sites) for (let pairs = 0; pairs <= 8; pairs++) {
+    const cleaned = cleanedRows(site.rows, pairs * 2);
+    assert.equal(cleaned.length, pairs * 2);
+    for (const unit of [0, 1]) {
+      const own = site.rows.slice(unit * 8, unit * 8 + 8).map(row => row.id);
+      assert.equal(cleaned.filter(id => own.includes(id)).length, pairs, site.id + ' RoboClean ' + unit + ' dopo ' + pairs + ' file');
+      if (pairs) assert.ok(cleaned.includes(cleaningPoint(site.rows, unit, pairs - 1, 0).row.id));
+      if (pairs < 8) assert.ok(!cleaned.includes(cleaningPoint(site.rows, unit, pairs, 0).row.id));
+    }
   }
 });
