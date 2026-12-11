@@ -195,3 +195,11 @@ test('una verifica sotto soglia con energia zero resta distinta da un dato assen
   assert.equal(absent.recoveryWh, null);
   assert.equal(absent.gain, null);
 });
+
+test('il sole dell’anno è quello di un tracker', () => {
+  assert.match(meteo.radiationSource, /trackingtype=1/);
+  assert.equal(meteo.beam.length, 8760);
+  assert.ok(meteo.beam.every((b, h) => b >= 0 && b <= meteo.hours[h][0]));
+  const annuo = meteo.hours.reduce((s, h) => s + h[0], 0);
+  assert.ok(annuo > 1736137 * 1.08 && annuo < 1736137 * 1.45); // 1 736 137 Wh/m² = piano fisso a 25°, file dell'11 dicembre
+});
