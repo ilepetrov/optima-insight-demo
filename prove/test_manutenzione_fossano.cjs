@@ -21,6 +21,7 @@ test('la fila F031 si ferma il 22 agosto alle 09:00 e TRK-001 resta aperto fino 
   assert.deepEqual(maintenance.rows.length, 100);
   assert.deepEqual(maintenance.rows.find(row => row.id === 'F031'), { id: 'F031', sector: 1 });
   assert.equal(maintenance.tracker, TRACKER);
+  assert.equal(year.weather.events, 'Fila ferma e grandine simulate: eventi inventati per la prova, non misurati');
   assert.equal(stuck.id, 'TRK-001');
   assert.equal(stuck.row, 'F031');
   assert.equal(stuck.sector, 1);

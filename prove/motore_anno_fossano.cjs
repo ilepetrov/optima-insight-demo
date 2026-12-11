@@ -70,8 +70,9 @@ function grassOf(days, precipitation) {
   return { grass: { zones: grassZones, mornings, mowings }, tickets };
 }
 
-// TRK-001: si apre al primo quarto d'ora misurato (sole ≥ minElevation) fuori tolleranza, si chiude al primo quarto
-// d'ora misurato da `to` in poi, quando la fila insegue di nuovo e la misura torna l'atteso (scostamento 0).
+// TRK-001 (evento inventato, dichiarato in weather.events): si apre al primo quarto d'ora con la lettura simulata
+// (sole ≥ minElevation) fuori tolleranza, si chiude al primo quarto d'ora con lettura da `to` in poi, quando la fila
+// insegue di nuovo e la lettura torna l'atteso (scostamento 0).
 function stuckTicket(event, end) {
   let opened = null;
   for (let at = event.from; at < end; at += quarter) {
@@ -128,7 +129,7 @@ function buildYear(meteo, length = 365, { window, boardReports, maintenanceEvent
     throw new Error('Rapporti RoboClean privi della finestra di riferimento');
   }
   const rows = plant.sites.flatMap((site, sector) => site.rows.map(row => ({ id: row.id, sector })));
-  // Eventi simulati e dichiarati (progetto § 7.3): una fila ferma e una grandinata con le file in protezione.
+  // Eventi inventati, dichiarati in weather.events (progetto § 7.3): una fila ferma e una grandinata con le file in protezione.
   const stuck = [], hail = [];
   if (maintenanceEvents) {
     const from = romeAt('2023-08-22 09:00'), sun = sunAt(from);
@@ -341,7 +342,8 @@ function buildYear(meteo, length = 365, { window, boardReports, maintenanceEvent
     tickets: [...happened.map(event => stuckTicket(event, end)).filter(Boolean), ...tickets].sort((a, b) => a.at - b.at), rows };
   return { version: 'fossano-anno-2023-tracker-v1', year: meteo.year, start: meteo.start, end, quarter, days, months, jobs, faults, totals: annual,
     site: { id: 'demo-fossano-5mwp', name: 'Fossano (CN)', mwp: plant.ratedMwp, nominalAc: plant.nominalAc, rows: 100 },
-    weather: { solar: meteo.radiationSource, rain: meteo.rainSource, grass: 'Crescita dell’erba simulata, non misurata' }, maintenance };
+    weather: { solar: meteo.radiationSource, rain: meteo.rainSource, grass: 'Crescita dell’erba simulata, non misurata',
+      events: 'Fila ferma e grandine simulate: eventi inventati per la prova, non misurati' }, maintenance };
 }
 
 module.exports = { buildYear, add, empty, workMinutes, adverseWeather, robotReserve, batteryUse, grassImage };
