@@ -66,7 +66,8 @@ test('lo stesso accesso avvia CL-06 e mantiene le tre piattaforme sullo stesso c
     assert.deepEqual(views.map(v => v.proof.outcome), Array(3).fill(outcome));
     assert.deepEqual(views.map(v => v.proof.reports.length), Array(3).fill(reports));
     assert.deepEqual(views.map(v => v.sample), Array(3).fill(views[0].sample));
-    assert.deepEqual(views.map(v => v.proof.recoveryWh), Array(3).fill(outcome === 'confermato' ? 2530 : null));
+    // 2422 Wh col sole PVGIS a tracker (9d930f4); prima 2530
+    assert.deepEqual(views.map(v => v.proof.recoveryWh), Array(3).fill(outcome === 'confermato' ? 2422 : null));
     assert.ok(views.every(v => v.instant === views[0].instant && v.proof.mission === 'CL-06'));
     assert.equal(views[2].view.jobs[0].board.reports[0].reportId, undefined);
     assert.equal(views[0].view.work, undefined);
@@ -80,7 +81,7 @@ test('lo stesso accesso avvia CL-06 e mantiene le tre piattaforme sullo stesso c
   check(await readings(Date.parse('2023-02-01T01:00:00Z')), { day: '2023-02-01', rows: 16, outcome: 'in_verifica', reports: 2 });
   const verified = await readings(Date.parse('2023-02-01T08:30:00Z'));
   check(verified, { day: '2023-02-01', rows: 16, outcome: 'confermato', reports: 2 });
-  assert.equal(verified[0].proof.recoveryWh, 2530);
+  assert.equal(verified[0].proof.recoveryWh, 2422);
   assert.ok(verified[0].view.previous?.day.date === '2023-01-31');
   now = anchor + cl06.period - 1;
   check(await scan(), { day: '2023-02-01', rows: 16, outcome: 'confermato', reports: 2 });

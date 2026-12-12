@@ -11,9 +11,16 @@ test('il catalogo dei ticket deriva dallo stesso anno e dalla stessa origine del
   const year = buildYear(require('../fossano-meteo-2023.json'));
   const epoch = Date.parse(require('../fossano-lancio.json').epochUtc);
   const migrations = path.join(privateCi, 'supabase/migrations');
-  const file = fs.readdirSync(migrations).find(name => /_fossano_presa_in_carico\.sql$/.test(name));
+  const file = fs.readdirSync(migrations).find(name => /_fossano_tracker_catalogo\.sql$/.test(name));
   const sql = fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r\n/g, '\n').trimEnd();
-  assert.ok(sql.endsWith(ticketCatalogSql(year, epoch).trimEnd()));
+  const catalog = ticketCatalogSql(year, epoch);
+  assert.ok(sql.endsWith(catalog.trimEnd()));
+  // ogni riga porta l'edizione dell'anno; i ticket di manutenzione entrano senza missione
+  const rows = catalog.split('\n').filter(line => line.startsWith('  ('));
+  assert.equal(rows.length, year.jobs.length + year.faults.length + year.maintenance.tickets.length);
+  assert.ok(rows.every(line => line.startsWith("  ('" + year.site.id + "', '" + year.version + "', ")));
+  assert.match(catalog, /'TRK-001', null, /);
+  assert.match(catalog, /'SFA-001', null, /);
 });
 
 test('Cabina, Performance e Portale leggono la stessa presa in carico con proiezioni per ruolo', async t => {

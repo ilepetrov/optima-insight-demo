@@ -13,9 +13,13 @@ test('le finestre in database coprono le pulizie del calendario annuale pubblica
   const year = buildYear(require('../fossano-meteo-2023.json'));
   const epoch = Date.parse(require('../fossano-lancio.json').epochUtc);
   const migrations = path.join(privateCi, 'supabase/migrations');
-  const file = fs.readdirSync(migrations).find(name => /_fossano_pianificazione\.sql$/.test(name));
+  const file = fs.readdirSync(migrations).find(name => /_fossano_tracker_finestre\.sql$/.test(name));
   const sql = fs.readFileSync(path.join(migrations, file), 'utf8').replace(/\r\n/g, '\n').trimEnd();
-  assert.ok(sql.endsWith(interventionSlotsSql(year, epoch).trimEnd()));
+  const slotsSql = interventionSlotsSql(year, epoch);
+  assert.ok(sql.endsWith(slotsSql.trimEnd()));
+  // le finestre appartengono all'edizione dell'anno, come il catalogo a cui puntano
+  assert.ok(slotsSql.startsWith('insert into solar_oak_pilot.intervention_slot (site_id, edition, ticket_id, '));
+  assert.ok(slotsSql.includes("\nselect '" + year.site.id + "', '" + year.version + "', ticket, "));
 
   const windows = Map.groupBy(interventionSlots(year, epoch), slot => slot.ticket);
   assert.equal(windows.size, year.jobs.length);

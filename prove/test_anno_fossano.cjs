@@ -235,7 +235,8 @@ test('ora senza giorno o fuori formato si ignora', () => {
 test('la decisione del rapporto di bordo porta la sua velocità: senza, si rifiuta', () => {
   const { approvedWindow } = require('./finestre_fossano.cjs');
   const board = require('./fossano-cl06-bordo.json');
-  assert.equal(board.speed, 60);
+  // rigenerato da roboclean_fossano.cjs --rapporti-collaudo, che registra la decisione all'anno vivo (12); prima 60
+  assert.equal(board.speed, 12);
   const { speed: _ignored, ...senza } = board;
   assert.throws(() => approvedWindow(senza.decision, annual.start, Date.parse(require('../fossano-lancio.json').epochUtc), senza.speed), /velocit/);
   const window = approvedWindow(board.decision, annual.start, Date.parse(require('../fossano-lancio.json').epochUtc), board.speed);

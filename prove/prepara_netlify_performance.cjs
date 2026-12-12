@@ -189,13 +189,14 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
     samples: dataset.samples.length, verified: dataset.evidence.recoveredKwh, annual: { days: year.days.length, epoch, version: year.version } };
 }
 
+// Righe dell'edizione dell'anno (year.version). I ticket TRK e SFA non hanno missione: mission_id null.
 function ticketCatalogSql(year, epoch) {
   const quote = value => value === null ? 'null' : "'" + value.replaceAll("'", "''") + "'";
-  const entries = [...year.jobs, ...year.faults].map(ticket => {
+  const entries = [...year.jobs, ...year.faults, ...year.maintenance.tickets].map(ticket => {
     const opensAt = new Date(epoch + (ticket.at - year.start) / calendarSpeed).toISOString();
-    return '  (' + [year.site.id, ticket.id, ticket.mission || null, opensAt].map(quote).join(', ') + ')';
+    return '  (' + [year.site.id, year.version, ticket.id, ticket.mission || null, opensAt].map(quote).join(', ') + ')';
   });
-  return 'insert into solar_oak_pilot.ticket_catalog (site_id, ticket_id, mission_id, opens_at) values\n'
+  return 'insert into solar_oak_pilot.ticket_catalog (site_id, edition, ticket_id, mission_id, opens_at) values\n'
     + entries.join(',\n') + ';\n';
 }
 
