@@ -72,6 +72,21 @@ test('l\'immagine dell\'erba: solo i quattro file, testo alternativo con la zona
   assert.equal(m.immagineDi({ immagine: './icone/erba-alta.svg/../../x' }, 'X'), null);
 });
 
+test('le zone d\'erba: altezza e immagine per i ruoli interni, niente al cliente, nessuna immagine senza misura', () => {
+  const oggi = { vegetazione: { previsti: 2, verificati: 1, fuori_soglia: 0, zone: [
+    { id: 'C', nome: 'Settore C · sotto i pannelli', zona: 'sotto_moduli', altezza: 6.9, immagine: './icone/erba-tagliata.svg' },
+    { id: 'PER', nome: 'Perimetro', zona: 'perimetro', altezza: null, immagine: null }] } };
+  assert.deepEqual(m.zoneErba(oggi, false), [
+    { nome: 'Settore C · sotto i pannelli', altezza: '6,9 cm',
+      immagine: { src: './icone/erba-tagliata.svg', alt: 'Immagine simulata · Settore C · sotto i pannelli' } },
+    { nome: 'Perimetro', altezza: 'non misurato', immagine: null }]);
+  assert.deepEqual(m.zoneErba(oggi, true), []);
+  // la vista del cliente non ha il campo: nessuna zona, nessuna immagine
+  assert.deepEqual(m.zoneErba({ vegetazione: { previsti: 6, verificati: 6, fuori_soglia: 0 } }, false), []);
+  const html = fs.readFileSync(path.join(root, 'manutenzione.html'), 'utf8');
+  assert.match(html, /<ul id="zone-erba"[^>]*hidden><\/ul>/);
+});
+
 test('la rete: gettone finto sul ramo cabina, cookie sul portale, 401 diventa status 401', async () => {
   const chiamate = [];
   const finto = risposta => async (url, opzioni) => { chiamate.push({ url, opzioni }); return risposta; };

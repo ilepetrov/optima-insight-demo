@@ -151,7 +151,7 @@ test('senza eventi l’anno è quello di prima, e la quinta voce resta a zero', 
 // Compito 7: la vista della Manutenzione calcolata a un istante dell'anno e servita dalle tre funzioni.
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { maintenanceView, reading } = require('../netlify/lib/manutenzione-fossano.cjs');
+const { maintenanceView, reading, grassImage } = require('../netlify/lib/manutenzione-fossano.cjs');
 const { quarterAt } = require('../netlify/lib/tempo-fossano.js');
 const { prepare } = require('./prepara_netlify_performance.cjs');
 
@@ -168,7 +168,13 @@ test('il 23 agosto alle 12:00 la vista interna vede F031 ferma e TRK-001 aperto 
   assert.deepEqual(view.file_ferme, ['F031']);
   // 23 agosto: giorno con il settore E senza dati dalle 10:30 alle 11:30, le sue file sono già verificate dal mattino
   assert.deepEqual(view.oggi.inclinazione, { previsti: 100, verificati: 100, fuori_soglia: 1 });
-  assert.deepEqual(view.oggi.vegetazione, { previsti: 6, verificati: 6, fuori_soglia: 1 });
+  const { zone, ...vegetazione } = view.oggi.vegetazione;
+  assert.deepEqual(vegetazione, { previsti: 6, verificati: 6, fuori_soglia: 1 });
+  // l'immagine di ogni zona viene dall'altezza delle 08:00: C è tagliata la notte prima (SFA-031), B è oltre soglia (SFA-032)
+  assert.deepEqual(zone.map(item => [item.id, item.nome, item.altezza, item.immagine]), [
+    ['A', 'Settore A · sotto i pannelli', 16.3, './icone/erba-media.svg'], ['B', 'Settore B · sotto i pannelli', 25.3, './icone/erba-alta.svg'],
+    ['C', 'Settore C · sotto i pannelli', 6.9, './icone/erba-tagliata.svg'], ['D', 'Settore D · sotto i pannelli', 11.2, './icone/erba-bassa.svg'],
+    ['E', 'Settore E · sotto i pannelli', 21.2, './icone/erba-media.svg'], ['PER', 'Perimetro', 18.4, './icone/erba-media.svg']]);
   assert.deepEqual(view.ieri, { inclinazione: { previsti: 100, verificati: 100, fuori_soglia: 1 },
     vegetazione: { previsti: 6, verificati: 6, fuori_soglia: 1 } });
   const trk = view.ticket.find(ticket => ticket.id === 'TRK-001');
@@ -189,11 +195,27 @@ test('il 23 agosto alle 12:00 la vista interna vede F031 ferma e TRK-001 aperto 
   assert.deepEqual(view.grandine, []);
 });
 
+test('l’immagine dell’erba: un disegno per altezza, tagliata dopo lo sfalcio, mai al cliente', () => {
+  assert.deepEqual([8, 14.9, 15, 25, 25.1].map(height => grassImage(height)),
+    ['erba-bassa.svg', 'erba-bassa.svg', 'erba-media.svg', 'erba-media.svg', 'erba-alta.svg']);
+  assert.deepEqual([6.9, 30].map(height => grassImage(height, true)), ['erba-tagliata.svg', 'erba-tagliata.svg']);
+  // giorno d'inverno: erba corta in tutte le zone
+  const winter = maintenanceView(year, at('2023-02-10', '12:00'), { customer: false }).oggi.vegetazione.zone;
+  assert.deepEqual(winter.map(item => [item.altezza, item.immagine]), Array(6).fill([8, './icone/erba-bassa.svg']));
+  // il cliente non riceve né le zone né le immagini: si guarda il JSON, non l'oggetto
+  const customer = JSON.stringify(maintenanceView(year, at('2023-08-23', '12:00'), { customer: true }));
+  for (const key of ['immagine', 'erba-', '"zone"']) assert.ok(!customer.includes(key), key);
+});
+
 test('il 23 agosto alle 02:00 nessun quarto d’ora conta e sotto 5° l’angolo atteso manca, non vale 0', () => {
   const day = dayOf('2023-08-23');
   const view = maintenanceView(year, at('2023-08-23', '02:00'), { customer: false });
   assert.deepEqual(view.oggi.inclinazione, { previsti: 100, verificati: 0, fuori_soglia: 0 });
-  assert.deepEqual(view.oggi.vegetazione, { previsti: 6, verificati: 0, fuori_soglia: 0 });
+  const { zone, ...vegetazione } = view.oggi.vegetazione;
+  assert.deepEqual(vegetazione, { previsti: 6, verificati: 0, fuori_soglia: 0 });
+  // prima della misura delle 08:00 nessuna zona ha altezza né immagine: null, mai un'immagine di ripiego
+  assert.equal(zone.length, 6);
+  assert.ok(zone.every(item => item.altezza === null && item.immagine === null));
   assert.deepEqual(view.file_ferme, ['F031']);
   let low = 0;
   day.samples.forEach((sample, i) => {
@@ -340,7 +362,10 @@ test('le tre funzioni servono la Manutenzione e il cliente non riceve le misure'
   const corpo = await response.json();
   assert.equal(states.length, calls);
   assert.deepEqual(corpo.ticket.map(ticket => ticket.id), simulated.ticket.map(ticket => ticket.id));
-  assert.deepEqual(corpo.oggi, simulated.oggi);
+  // il cliente ha gli stessi conteggi, senza le zone d'erba e le loro immagini
+  const { zone, ...vegetazione } = simulated.oggi.vegetazione;
+  assert.ok(zone.length === 6 && zone.every(item => item.immagine));
+  assert.deepEqual(corpo.oggi, { ...simulated.oggi, vegetazione });
   for (const key of secret) assert.ok(!JSON.stringify(corpo).includes(key), key);
   assert.equal(corpo.work, undefined);
 

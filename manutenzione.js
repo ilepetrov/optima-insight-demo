@@ -80,6 +80,14 @@
     return typeof src === 'string' && /^\.\/icone\/erba-[a-z]+\.svg$/.test(src) ? { src, alt: 'Immagine simulata · ' + zona } : null;
   }
 
+  // Le zone d'erba del giorno con l'immagine simulata, solo per i ruoli interni: il cliente non riceve il campo e
+  // la pagina non lo mostra comunque. Una zona non ancora misurata dice «non misurato» e resta senza immagine.
+  function zoneErba(oggi, clienti) {
+    if (clienti) return [];
+    return (oggi?.vegetazione?.zone ?? []).map(zona => ({ nome: zona.nome ?? 'zona non indicata', altezza: misura(zona.altezza, ' cm'),
+      immagine: immagineDi(zona, zona.nome ?? 'zona non indicata') }));
+  }
+
   // Stato e pulsanti di un ticket. `work: null` è il servizio che non risponde (lo manda il server): resta «non disponibile»,
   // senza pulsanti; senza la chiave `work` (simulazione) l'operatore parte da «da prendere in carico».
   function azioniDi(voce, quadro, puoGestire, locale = false) {
@@ -89,7 +97,7 @@
     return { stato: statoDi(voce, work, locale), prendi: puoGestire && noto && !voce.chiuso_il && !inCarico, nota: puoGestire && noto && inCarico };
   }
 
-  window.SolarOakManutenzione = { azioniDi, indirizzo, leggi, gestisci, statoDi, grandineRighe, fraseProtezione, immagineDi };
+  window.SolarOakManutenzione = { azioniDi, indirizzo, leggi, gestisci, statoDi, grandineRighe, fraseProtezione, immagineDi, zoneErba };
   if (!document.getElementById('quadro')) return; // nella prova in Node non c'è la pagina
 
   const el = id => document.getElementById(id);
@@ -128,6 +136,23 @@
       const scostamenti = typeof fuori_soglia === 'number' ? ` · ${fuori_soglia} fuori soglia` : '';
       riga(lista, etichetta, previsti ? `${verificati} su ${previsti} ${unita}${scostamenti}` : 'Configurazione in attesa');
     }
+    const erba = el('zone-erba');
+    erba.replaceChildren();
+    for (const zona of zoneErba(data.oggi, clienti)) {
+      const voce = document.createElement('li');
+      const nome = document.createElement('strong');
+      const altezza = document.createElement('span');
+      nome.textContent = zona.nome;
+      altezza.textContent = zona.altezza;
+      if (zona.immagine) {
+        const immagine = document.createElement('img');
+        Object.assign(immagine, zona.immagine, { width: 400, height: 240, loading: 'lazy' });
+        voce.append(immagine);
+      }
+      voce.append(nome, altezza);
+      erba.append(voce);
+    }
+    erba.hidden = !erba.children.length;
     el('copertura-titolo').textContent = 'Verifiche del ' + giorno.format(new Date(data.oggi.giorno));
     el('ieri').textContent = data.ieri
       ? `Giorno precedente · Inclinazione ${data.ieri.inclinazione.verificati}/${data.ieri.inclinazione.previsti} · Vegetazione ${data.ieri.vegetazione.verificati}/${data.ieri.vegetazione.previsti}`

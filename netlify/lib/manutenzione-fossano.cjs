@@ -5,6 +5,10 @@ const month = 30 * 86400000;
 // soglia dell'erba fissata dal progetto, la stessa che il motore scrive nei ticket SFA
 const grassThreshold = 25;
 const iso = ms => new Date(ms).toISOString();
+// Immagine simulata dell'erba per altezza (decisione di ILE, §7.5): sotto 15 cm bassa, fino alla soglia media,
+// oltre alta; la mattina dopo lo sfalcio tagliata. La usano il motore per il ticket SFA e la vista per ogni zona.
+const grassImage = (height, mown = false) => mown ? 'erba-tagliata.svg'
+  : height < 15 ? 'erba-bassa.svg' : height <= grassThreshold ? 'erba-media.svg' : 'erba-alta.svg';
 // un istante dopo `at` non è ancora successo: vale null, non la data futura
 const past = (ms, at) => ms !== null && ms <= at ? iso(ms) : null;
 
@@ -27,8 +31,13 @@ function reading(run, row, at, sample, tracking = expectedAt(at)) {
   return { expected, value: still ? still.angle : expected };
 }
 
-// Verifiche del giorno fino ad `at`: si contano le letture dei quarti d'ora iniziati entro `at`;
-// l'erba si misura alle 08:00 di Roma, tutte le zone insieme.
+// Altezze dell'erba del giorno: si misurano alle 08:00 di Roma, tutte le zone insieme; prima nessuna, [].
+function measuredHeights(run, day, at) {
+  const morning = run.maintenance.grass.mornings.find(item => item.date === day.date);
+  return morning && quarterAt(day, run.quarter, '08:00') <= at ? morning.heights : [];
+}
+
+// Verifiche del giorno fino ad `at`: si contano le letture dei quarti d'ora iniziati entro `at`.
 function coverage(run, day, at) {
   const { rows, grass } = run.maintenance;
   const verified = new Set(), outside = new Set();
@@ -43,13 +52,27 @@ function coverage(run, day, at) {
       if (Math.abs(value - expected) > TRACKER.tolerance) outside.add(row.id);
     }
   });
-  const morning = grass.mornings.find(item => item.date === day.date);
-  const heights = morning && quarterAt(day, run.quarter, '08:00') <= at ? morning.heights : [];
+  const heights = measuredHeights(run, day, at);
   return {
     inclinazione: { previsti: rows.length, verificati: verified.size, fuori_soglia: outside.size },
     vegetazione: { previsti: grass.zones.length, verificati: heights.length,
       fuori_soglia: heights.filter(height => height > grassThreshold).length },
   };
+}
+
+// Ogni zona d'erba con la sua immagine simulata del giorno, solo per la vista interna. Prima della misura delle
+// 08:00 la zona non ha altezza né immagine: null, mai un'immagine di ripiego. «Tagliata» il giorno in cui lo
+// sfalcio della notte prima chiude il ticket (closedAt è la misura delle 08:00 di quel giorno).
+function grassZones(run, day, at) {
+  const { zones, mowings } = run.maintenance.grass;
+  const heights = measuredHeights(run, day, at);
+  return zones.map((zone, i) => {
+    const height = heights[i] ?? null;
+    const mown = mowings.some(mowing => mowing.zone === zone.id && mowing.closedAt !== null
+      && mowing.closedAt >= day.start && mowing.closedAt < day.end);
+    return { id: zone.id, nome: zone.label, zona: zone.zone, altezza: height,
+      immagine: height === null ? null : './icone/' + grassImage(height, mown) };
+  });
 }
 
 // Nomi dei campi come li legge manutenzione.js; il cliente non riceve la rilevazione.
@@ -70,9 +93,12 @@ function maintenanceView(run, at, { customer }) {
   const day = run.days[current];
   const { stuck, hail, tickets } = run.maintenance;
   const recent = end => end === null || end > at || at - end <= month;
+  const oggi = { giorno: day.date, ...coverage(run, day, at) };
+  // le immagini delle zone restano interne, come la rilevazione dei ticket
+  if (!customer) oggi.vegetazione.zone = grassZones(run, day, at);
   return {
     origin: 'simulazione', configurato: true, fuso: 'Europe/Rome',
-    oggi: { giorno: day.date, ...coverage(run, day, at) },
+    oggi,
     ieri: current > 0 ? coverage(run, run.days[current - 1], run.days[current - 1].end) : null,
     ticket: tickets.filter(ticket => ticket.at <= at && recent(ticket.closedAt)).map(ticket => ticketView(ticket, at, customer)),
     grandine: hail.filter(event => event.warnedAt <= at && recent(event.stowTo)).map(event => ({ id: event.id,
@@ -82,4 +108,4 @@ function maintenanceView(run, at, { customer }) {
   };
 }
 
-module.exports = { maintenanceView, reading };
+module.exports = { maintenanceView, reading, grassImage };

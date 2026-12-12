@@ -13,6 +13,11 @@
 .maintenance-coverage dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .maintenance-coverage dt { font-weight: 650; }
 .maintenance-coverage dd { color: var(--muted); font-variant-numeric: tabular-nums; }
+.maintenance-grass { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.maintenance-grass li { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.maintenance-grass img { display: block; width: 100%; height: auto; border-radius: 7px; border: 1px solid var(--line); }
+.maintenance-grass strong { font-size: .9rem; overflow-wrap: anywhere; }
+.maintenance-grass span { color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
 .maintenance-hail, .maintenance-tickets { margin-top: 16px; }
 .maintenance-hail ul { list-style: none; margin: 0; padding: 0; }
 .maintenance-hail li { padding: 10px 0; border-top: 1px solid var(--line); }

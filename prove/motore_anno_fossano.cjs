@@ -1,5 +1,6 @@
 const plant = require('../cabina-simulazione.js');
 const { sunAt, trackerAngle, cosIncidence, TRACKER } = require('../netlify/lib/fossano-tracker.js');
+const { grassImage } = require('../netlify/lib/manutenzione-fossano.cjs');
 
 const quarter = 15 * 60000;
 const sections = plant.sites.length;
@@ -42,8 +43,6 @@ function stillPlane(sun, poa, beam, angle) {
 const grassZones = [...plant.sites.map((site, sector) => ({ id: site.id, sector, zone: 'sotto_moduli', label: 'Settore ' + site.id + ' · sotto i pannelli' })),
   { id: 'PER', sector: null, zone: 'perimetro', label: 'Perimetro' }];
 const grassGrowth = [1, .9, 1.1, .95, 1.05, 1.2];
-const grassImage = (height, mown = false) => mown ? 'erba-tagliata.svg'
-  : height < 15 ? 'erba-bassa.svg' : height <= 25 ? 'erba-media.svg' : 'erba-alta.svg';
 
 function grassOf(days, precipitation) {
   const heights = grassZones.map(() => 8);
