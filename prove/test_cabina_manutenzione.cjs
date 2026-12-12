@@ -100,6 +100,14 @@ test('con un’ora oltre l’ultimo quarto d’ora il collegamento non porta ora
   assert.match(last.window.SolarOakAnno.calendarHref('./manutenzione.html', last.view), /&ora=23%3A45$/);
 });
 
+test('dalla Cabina pilota si apre la Manutenzione vera, dalla simulazione quella simulata', async () => {
+  const { window, view } = await frameOf('giorno=2023-08-23&ora=12:00');
+  assert.deepEqual({ ...window.SolarOakCabinaAnno.maintenanceLink(view, true) },
+    { href: '/manutenzione.html?da=cabina&giorno=2023-08-23&ora=12%3A00', label: 'Manutenzione' });
+  assert.deepEqual({ ...window.SolarOakCabinaAnno.maintenanceLink(view, false) },
+    { href: '/manutenzione.html?da=cabina&modalita=simulazione&giorno=2023-08-23&ora=12%3A00', label: 'Manutenzione simulata' });
+});
+
 test('la Cabina chiede al calendario lo stesso giorno e la stessa ora dell’indirizzo', async () => {
   const asked = [];
   const location = { href: 'https://cabina.test/cabina_di_regia.html?giorno=2023-08-23&ora=12:00', search: '?giorno=2023-08-23&ora=12:00' };

@@ -440,9 +440,12 @@
     function renderTriage() {
       const jobs = annual ? new Map(state.annual.jobs.map(job => [job.id, job])) : new Map();
       const work = workPanel ? state.annual.payload.work : null;
-      // La Manutenzione si apre sullo stesso giorno e sulla stessa ora della Cabina; nel collaudo resta il collegamento fisso.
-      if (annual && !state.annual.calendar.replay) element('manutenzione-link').href = window.SolarOakAnno.calendarHref(
-        './manutenzione.html?da=cabina&modalita=simulazione', state.annual);
+      // La Manutenzione si apre sullo stesso giorno e sulla stessa ora della Cabina: in pilota quella vera, in simulazione
+      // quella simulata; nel collaudo resta il collegamento fisso.
+      if (annual && !state.annual.calendar.replay) {
+        const { href, label } = window.SolarOakCabinaAnno.maintenanceLink(state.annual, Boolean(workPanel));
+        Object.assign(element('manutenzione-link'), { href, textContent: label });
+      }
       const reference = annual ? linkedTicket() : null;
       workPanel?.sync(work, state.annual?.payload.agenda);
       renderTicketPanel('ticket-list', state.cases.slice().sort((a, b) => {

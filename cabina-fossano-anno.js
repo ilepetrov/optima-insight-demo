@@ -218,5 +218,12 @@
     return { ...source(connection), access: connection.frame().payload.access, stop: connection.stop, work, handover, trials, period };
   }
 
-  window.SolarOakCabinaAnno = { open, operations, cleaningPoint, cleanedRows };
+  // Dalla Cabina pilota (pannello di gestione montato) la Manutenzione vera, con la stessa sessione; dalla
+  // simulazione quella simulata, senza accesso. Giorno e ora seguono la Cabina.
+  function maintenanceLink(view, pilota) {
+    return { href: api.calendarHref('./manutenzione.html?da=cabina' + (pilota ? '' : '&modalita=simulazione'), view),
+      label: pilota ? 'Manutenzione' : 'Manutenzione simulata' };
+  }
+
+  window.SolarOakCabinaAnno = { open, operations, cleaningPoint, cleanedRows, maintenanceLink };
 })();
