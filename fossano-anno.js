@@ -92,8 +92,9 @@
       if (!ticket) ticket = target.pathname.startsWith('/portale-cliente') ? 'CL-06' : 'RESA-06';
     } else if (view.archive) {
       target.searchParams.set('giorno', view.day.date);
-      // a un'ora precisa: la stessa ora anche nella pagina di arrivo; a fine giornata non c'è un'ora da portare
-      if (view.calendar.at != null) target.searchParams.set('ora', short.format(view.calendar.at));
+      // a un'ora precisa: la stessa ora anche nella pagina di arrivo; a fine giornata, o con un'ora oltre l'ultimo
+      // quarto d'ora (calendar.at == day.end, che si scriverebbe 00:00), non c'è un'ora da portare
+      if (view.calendar.at != null && view.calendar.at < view.day.end) target.searchParams.set('ora', short.format(view.calendar.at));
     }
     if (ticket) target.searchParams.set('ticket', ticket);
     return target.pathname + target.search;
