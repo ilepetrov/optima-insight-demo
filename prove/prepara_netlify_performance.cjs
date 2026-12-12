@@ -109,11 +109,19 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
   fs.writeFileSync(path.join(functionDir, 'turno-generato.mjs'), artifact);
   fs.writeFileSync(path.join(portalDir, 'turno-generato.mjs'), artifact);
   const calendar = 'module.exports=' + JSON.stringify({ ...year, epoch }) + ';\n';
+  const launchEpoch = Date.parse(launch.epochUtc);
   const playback = [cl06Board, cl06WindBoard].map(board => {
-    const window = approvedWindow(board.decision, meteo.start, Date.parse(launch.epochUtc), board.speed);
+    const window = approvedWindow(board.decision, meteo.start, launchEpoch, board.speed);
     const timeline = buildYear(meteo, 32, { window, boardReports: board.reports });
     const days = timeline.days.slice(-2);
     const jobs = timeline.jobs.filter(job => job.mission === 'CL-06');
+    // La decisione del rapporto di bordo è registrata un quarto d'ora dopo l'apertura del ticket, all'origine di
+    // fossano-lancio.json (roboclean_fossano.cjs, scenario): con l'origine spostata, in avanti o indietro, si ferma qui.
+    const recordedAt = new Date(launchEpoch + (jobs[0].at + timeline.quarter - timeline.start) / board.speed).toISOString();
+    if (board.decision.at !== recordedAt) {
+      throw new Error('Rapporti di bordo del collaudo registrati per un\'altra origine del calendario ('
+        + board.decision.at + ', attesa ' + recordedAt + '): rigenerali con roboclean_fossano.cjs --rapporti-collaudo');
+    }
     if (board.gust) {
       const { start, end, ms } = board.gust;
       const job = jobs[0];
