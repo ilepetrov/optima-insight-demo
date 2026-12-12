@@ -60,6 +60,14 @@
     return work ? 'Da prendere in carico' : 'Aperto';
   }
 
+  // una data che manca (o non si legge) si dice: mai il 1° gennaio 1970, mai un RangeError che ferma la pagina
+  function dataDi(valore, formato) {
+    const istante = valore ? new Date(valore) : null;
+    return istante && !Number.isNaN(istante.getTime()) ? formato.format(istante) : 'non indicato';
+  }
+  const rigaData = (voce, formato) => `Ticket ${voce.id} · Aperto il ${dataDi(voce.aperto_il, formato)}`
+    + (voce.chiuso_il ? ` · Chiuso il ${dataDi(voce.chiuso_il, formato)}` : '');
+
   // protezione_al null: la protezione è ancora in corso, non è un dato mancante; null in dal: non è ancora successo
   function periodo(dal, al, formato) {
     if (!dal) return 'non ancora iniziata';
@@ -67,7 +75,7 @@
   }
   function grandineRighe(evento, formato) {
     return [
-      ['Avviso', formato.format(new Date(evento.avviso_il))],
+      ['Avviso', dataDi(evento.avviso_il, formato)],
       ['Protezione dalle file', periodo(evento.protezione_dal, evento.protezione_al, formato)],
       ['Grandine', periodo(evento.grandine_dal, evento.grandine_al, formato)],
     ];
@@ -97,7 +105,7 @@
     return { stato: statoDi(voce, work, locale), prendi: puoGestire && noto && !voce.chiuso_il && !inCarico, nota: puoGestire && noto && inCarico };
   }
 
-  window.SolarOakManutenzione = { azioniDi, indirizzo, leggi, gestisci, statoDi, grandineRighe, fraseProtezione, immagineDi, zoneErba };
+  window.SolarOakManutenzione = { azioniDi, indirizzo, leggi, gestisci, statoDi, grandineRighe, fraseProtezione, immagineDi, zoneErba, rigaData };
   if (!document.getElementById('quadro')) return; // nella prova in Node non c'è la pagina
 
   const el = id => document.getElementById(id);
@@ -202,8 +210,7 @@
       const azioni = azioniDi(voce, quadro, puoGestire, preso);
       tag('stato').textContent = azioni.stato;
       tag('stato').classList.toggle('maintenance-closed', Boolean(voce.chiuso_il));
-      tag('data').textContent = `Ticket ${voce.id} · Aperto il ${ora.format(new Date(voce.aperto_il))}`
-        + (voce.chiuso_il ? ` · Chiuso il ${ora.format(new Date(voce.chiuso_il))}` : '');
+      tag('data').textContent = rigaData(voce, ora);
       const m = voce.rilevazione;
       if (m && !clienti) {
         visualizza(tag('motivo'), motivo[m.motivo]);

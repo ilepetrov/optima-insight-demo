@@ -61,6 +61,17 @@ test('la grandine: avviso, protezione, grandine; protezione_al null è «in cors
   assert.match(finito[1][1], /^dal .+ al .+$/);
 });
 
+test('una data che manca si legge «non indicato»: niente 1970, niente errore che ferma la pagina', () => {
+  const f = new Intl.DateTimeFormat('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
+  for (const avviso of [null, undefined, '', 'non una data']) {
+    const righe = m.grandineRighe({ id: 'GRA-1', avviso_il: avviso, protezione_dal: null, protezione_al: null, grandine_dal: null, grandine_al: null }, f);
+    assert.equal(righe[0][1], 'non indicato', String(avviso));
+  }
+  assert.equal(m.rigaData({ id: 'TRK-001', aperto_il: null, chiuso_il: null }, f), 'Ticket TRK-001 · Aperto il non indicato');
+  assert.equal(m.rigaData({ id: 'SFA-031', chiuso_il: '2023-08-23T06:00:00.000Z' }, f), 'Ticket SFA-031 · Aperto il non indicato · Chiuso il 23/08/23, 08:00');
+  assert.equal(m.rigaData({ id: 'TRK-001', aperto_il: '2023-08-22T07:00:00.000Z', chiuso_il: null }, f), 'Ticket TRK-001 · Aperto il 22/08/23, 09:00');
+});
+
 test('l\'immagine dell\'erba: solo i quattro file, testo alternativo con la zona, mai nel portale', () => {
   const rilevazione = { immagine: './icone/erba-alta.svg' };
   assert.deepEqual(m.immagineDi(rilevazione, 'Sotto i pannelli'), { src: './icone/erba-alta.svg', alt: 'Immagine simulata · Sotto i pannelli' });
