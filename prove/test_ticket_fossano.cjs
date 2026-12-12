@@ -37,7 +37,8 @@ test('Cabina, Performance e Portale leggono la stessa presa in carico con proiez
   const body = { ticket: id, mission: publicId, owner: 'Operatore QA', mine: true, updatedAt: stamp,
     nextAction: 'Controllare la curva', history: [{ kind: 'note', note }] };
   const staffProjection = { [id]: { claimed: true, owner: body.owner, updatedAt: stamp } };
-  let claimed = false;
+  const trk = 'TRK-001';
+  const claims = new Set();
   const requestId = '00000000-0000-4000-8000-000000000001';
   const outbound = t.mock.method(globalThis, 'fetch', async (url, options) => {
     const action = url.split('/').at(-1);
@@ -46,27 +47,29 @@ test('Cabina, Performance e Portale leggono la stessa presa in carico con proiez
     if (action === 'fossano_accesso') return Response.json({ site, role: token === client ? 'client' : 'operator' });
     if (action === 'fossano_ticket_operazioni') {
       if (token !== staff) return Response.json({ code: '42501', message: 'Accesso riservato agli operatori.' }, { status: 403 });
-      assert.equal(params.p_ticket, id);
-      if (params.p_action === 'claim') claimed = true;
+      assert.ok([id, trk].includes(params.p_ticket));
+      if (params.p_action === 'claim') claims.add(params.p_ticket);
       if (params.p_action === 'note') {
         assert.equal(params.p_note, note);
         assert.equal(params.p_request, requestId);
       }
-      return Response.json(body);
+      return Response.json(params.p_ticket === id ? body : { ...body, ticket: trk, mission: null });
     }
     assert.equal(action, 'fossano_ticket_stati');
     if (params.p_view === 'cliente') {
       assert.equal(token, client);
       assert.ok(params.p_refs.includes(publicId));
-      assert.ok(!params.p_refs.includes(id));
-      return Response.json(claimed ? { [publicId]: { claimed: true } } : {});
+      assert.ok(!params.p_refs.some(ref => ref === id || /^(TRK|SFA)-/.test(ref)));
+      return Response.json(claims.has(id) ? { [publicId]: { claimed: true } } : {});
     }
     assert.ok(params.p_refs.includes(id));
-    return Response.json(claimed ? staffProjection : {});
+    // si risponde solo per i ticket chiesti: un ticket non chiesto non ha stato
+    return Response.json(Object.fromEntries(params.p_refs.filter(ref => claims.has(ref))
+      .map(ref => [ref, { claimed: true, owner: body.owner, updatedAt: stamp }])));
   });
   const work = route('cabina-anno') + '?gestione=1&ticket=' + id;
   const day = '&giorno=2023-02-01&ticket=';
-  const post = (token, change, origin = app) => new Request(work, {
+  const post = (token, change, origin = app, url = work) => new Request(url, {
     method: 'POST', headers: { Authorization: token, Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(change),
   });
   const get = (url, token) => new Request(url, { headers: token ? { Authorization: token } : {} });
@@ -94,4 +97,20 @@ test('Cabina, Performance e Portale leggono la stessa presa in carico con proiez
   assert.deepEqual(customer.work, { [publicId]: { claimed: true } });
   assert.ok(!JSON.stringify(customer).includes(body.owner));
   assert.ok(!JSON.stringify(customer).includes(note));
+
+  // I ticket della manutenzione (TRK, SFA) entrano negli stati di Cabina pilota e Performance: preso in carico,
+  // TRK-001 non resta «Da prendere in carico» nel triage. Il cliente non li chiede.
+  const august = '&giorno=2023-08-23&ora=12:00&ticket=';
+  const pilot = () => cabina(get(route('cabina-anno') + '?pilota=1' + august + id, staff)).then(response => response.json());
+  const open = await pilot();
+  assert.ok(open.maintenance.ticket.some(item => item.id === trk && item.chiuso_il === null));
+  assert.equal(open.work[trk], undefined);
+  assert.equal((await cabina(post(staff, { action: 'claim' }, app, route('cabina-anno') + '?gestione=1&ticket=' + trk))).status, 200);
+  const taken = await pilot();
+  assert.deepEqual(taken.work[trk], { claimed: true, owner: body.owner, updatedAt: stamp });
+  assert.deepEqual((await (await performance(get(route('performance-turno') + '?anno=1' + august + id, staff))).json()).work, taken.work);
+  const customerAugust = await (await portal(new Request(route('portale-cliente') + '?anno=1' + august + publicId, {
+    headers: { Cookie: '__Host-solar-oak-portale=client.test.token' },
+  }))).json();
+  assert.deepEqual(customerAugust.work, { [publicId]: { claimed: true } });
 });

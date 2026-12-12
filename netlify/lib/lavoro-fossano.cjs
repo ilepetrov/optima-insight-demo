@@ -28,11 +28,13 @@ async function statiDi(project, authorization, refs, audience) {
   return result.body ?? null;
 }
 
+// Stati di tutti i ticket che la vista mostra: pulizie, guasti e, tranne che al cliente, i TRK e SFA della
+// manutenzione. Un ticket non chiesto resterebbe «Da prendere in carico» anche se qualcuno l'ha preso.
 function stati(project, authorization, view, audience) {
   const customer = audience === 'cliente';
   return statiDi(project, authorization, [view, view.next].filter(Boolean).flatMap(part => [
     ...part.jobs.map(job => customer ? job.mission : job.id),
-    ...(customer ? [] : (part.faults || []).map(fault => fault.id)),
+    ...(customer ? [] : [...(part.faults || []), ...(part.maintenance?.ticket || [])].map(item => item.id)),
   ]), audience);
 }
 
