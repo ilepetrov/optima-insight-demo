@@ -108,6 +108,18 @@ test('dalla Cabina pilota si apre la Manutenzione vera, dalla simulazione quella
     { href: '/manutenzione.html?da=cabina&modalita=simulazione&giorno=2023-08-23&ora=12%3A00', label: 'Manutenzione simulata' });
 });
 
+test('una vista di manutenzione senza ticket né grandine non ferma la Cabina', async () => {
+  const { state } = await frameOf('giorno=2023-08-23&ora=12:00', payload => {
+    delete payload.maintenance.ticket;
+    delete payload.maintenance.grandine;
+    return payload;
+  });
+  assert.deepEqual([...state.stuck], ['F031']);
+  assert.equal(state.protection, false);
+  assert.ok(!state.cases.some(item => /^(TRK|SFA)-/.test(item.id)));
+  assert.ok(state.cases.length > 0);
+});
+
 test('la Cabina chiede al calendario lo stesso giorno e la stessa ora dell’indirizzo', async () => {
   const asked = [];
   const location = { href: 'https://cabina.test/cabina_di_regia.html?giorno=2023-08-23&ora=12:00', search: '?giorno=2023-08-23&ora=12:00' };

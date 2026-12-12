@@ -12,6 +12,7 @@
 
   // Casi ed eventi della manutenzione. La vista arriva dal calendario della Cabina e manca per il cliente:
   // senza, non si inventa niente. L'area è il settore del ticket; fuori dai settori (il perimetro) resta il suo nome.
+  // Una lista che manca non deve fermare il disegno della Cabina (regola 4): niente casi da quella lista.
   function maintenanceOf(view, end) {
     const maintenance = view.payload.maintenance;
     const cases = [], events = [];
@@ -19,7 +20,7 @@
     const areaOf = point => sites.find(site => site.rows.some(row => point === 'Fila ' + row.id)
       || point.startsWith('Settore ' + site.id + ' '))?.id ?? point;
     const kinds = { inclinazione: { label: 'Fila ferma', priority: 3 }, sfalcio: { label: 'Erba oltre soglia', priority: 1 } };
-    for (const ticket of maintenance.ticket) {
+    for (const ticket of maintenance.ticket ?? []) {
       const kind = kinds[ticket.tipo];
       if (!kind) continue;
       const opened = Date.parse(ticket.aperto_il);
@@ -33,7 +34,7 @@
         actor: 'Cabina', ticket: ticket.id, sector: areaOf(ticket.punto), source: origin });
     }
     let protection = false;
-    for (const hail of maintenance.grandine) {
+    for (const hail of maintenance.grandine ?? []) {
       const warned = Date.parse(hail.avviso_il);
       const ended = hail.protezione_al === null ? null : Date.parse(hail.protezione_al);
       if (hail.protezione_dal !== null && ended === null) protection = true;
