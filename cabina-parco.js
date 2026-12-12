@@ -250,10 +250,12 @@
       const waiting = fleet.filter(unit => unit.phase.startsWith('Sospeso')).length;
       if (annual) {
         const view = state.annual;
-        const clock = view.archive || view.at >= view.day.end ? view.day.end - 60000 : view.at;
+        // In archivio a un'ora precisa l'orologio mostra quell'ora, non la fine del giorno.
+        const atHour = view.archive && view.calendar.at != null;
+        const clock = (view.archive && !atHour) || view.at >= view.day.end ? view.day.end - 60000 : view.at;
         put('clock', when(clock));
         put('turn', '· ' + view.calendar.year);
-        put('mode-label', view.archive ? 'Fine giornata simulata' : 'Turno simulato');
+        put('mode-label', view.archive ? (atHour ? 'Giornata simulata' : 'Fine giornata simulata') : 'Turno simulato');
         put('energy-label', 'Energia di oggi');
         put('energy-note', 'Contatore simulato');
         const { mwh, kwh: recoveryKwh } = window.SolarOakAnno;
@@ -438,6 +440,9 @@
     function renderTriage() {
       const jobs = annual ? new Map(state.annual.jobs.map(job => [job.id, job])) : new Map();
       const work = workPanel ? state.annual.payload.work : null;
+      // La Manutenzione si apre sullo stesso giorno e sulla stessa ora della Cabina; nel collaudo resta il collegamento fisso.
+      if (annual && !state.annual.calendar.replay) element('manutenzione-link').href = window.SolarOakAnno.calendarHref(
+        './manutenzione.html?da=cabina&modalita=simulazione', state.annual);
       const reference = annual ? linkedTicket() : null;
       workPanel?.sync(work, state.annual?.payload.agenda);
       renderTicketPanel('ticket-list', state.cases.slice().sort((a, b) => {
@@ -581,7 +586,7 @@
       // The field changes on a new sample or selection. The moving markers are drawn separately.
       const key = demo ? [w, h, park.width, park.height, plan, night, selected,
         palette.mapStart, palette.mapEnd, power.signals.map(signal => [signal.alarm, signal.quality]),
-        [...state.cleaned], annual ? [...state.control] : 'legacy'].join('|') : null;
+        [...state.cleaned], annual ? [...state.control] : 'legacy', annual ? [state.protection, ...state.stuck] : ''].join('|') : null;
       if (!demo || key !== terrainKey) {
         terrainKey = key;
         sectorHits = [];
@@ -661,6 +666,9 @@
                 row.a[1] + along[1] * length * part - along[0] * offset];
               const cleaned = state.cleaned.has(row.id);
               const control = annual ? state.control.has(row.id) : row.control;
+              // Una fila ferma resta ambra anche in protezione: non è andata in posizione di protezione con le altre.
+              const stuck = annual && state.stuck.has(row.id);
+              const stowed = annual && state.protection;
               // Piatte: il tracker ruota durante il giorno, un'inclinazione fissa mostrerebbe un angolo falso.
               const face = (part, offset) => project(at(part, offset), 2.4);
               const rail = [face(0, 0), face(1, 0), face(1, 3.5), face(0, 3.5)];
@@ -668,7 +676,8 @@
                 const [x, y] = at(part, offset);
                 return project([x + 1.2, y + 1.5]);
               }), '#183a3065');
-              shape(rail, cleaned ? '#60bc98' : control ? '#82b9db' : panels, night ? '#718ba170' : '#a9c3d292', .7);
+              shape(rail, stuck ? '#f0b25a' : stowed ? '#b7c6d2' : cleaned ? '#60bc98' : control ? '#82b9db' : panels,
+                night ? '#718ba170' : '#a9c3d292', .7);
               if (zoom >= .62) {
                 for (let module = 1; module < 10; module++) {
                   line([face(module / 10, 0), face(module / 10, 3.5)], '#adc5d74a', .6);
@@ -676,12 +685,14 @@
                 if (zoom > 1.1) line([face(0, 1.75), face(1, 1.75)], '#d5e3ed3c', .55);
               }
             }
-            // Le file nord-sud occupano tutta la larghezza: l'etichetta va nell'angolo nord-est, sopra le teste.
-            const label = project([site.x + 97, site.y + 3], 3);
+            // Le file nord-sud occupano tutta la larghezza: l'etichetta sta appena fuori dal bordo nord, nell'angolo
+            // nord-est, e si rimpicciolisce con lo zoom, così non tocca la testa della colonna 9 nemmeno su schermo stretto.
+            const label = project([site.x + 97, site.y - 10], 3);
+            const radius = Math.max(8, Math.min(11.5, zoom * 6.4));
             sectorHits.push({ id: site.id, x: label[0], y: label[1], points });
-            ellipse(...label, 11.5, 11.5, emphasis || '#152a3e');
+            ellipse(...label, radius, radius, emphasis || '#152a3e');
             ctx.fillStyle = emphasis ? '#172a3c' : '#f0f5fa';
-            ctx.font = '700 11px Instrument Sans, system-ui';
+            ctx.font = '700 ' + Math.round(radius * .95) + 'px Instrument Sans, system-ui';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(site.id, ...label);
           }
 
@@ -727,6 +738,18 @@
         }
       }
       front.drawImage(terrain, 0, 0, w, h);
+      if (annual && state.protection) {
+        front.save();
+        front.font = '700 12px Instrument Sans, system-ui';
+        const text = 'Protezione grandine';
+        const width = front.measureText(text).width + 16;
+        front.beginPath(); front.roundRect(w / 2 - width / 2, 8, width, 20, 5);
+        front.fillStyle = '#142a3f'; front.fill();
+        front.strokeStyle = '#b7c6d2'; front.lineWidth = 1; front.stroke();
+        front.fillStyle = '#d9e5ee'; front.textAlign = 'center'; front.textBaseline = 'middle';
+        front.fillText(text, w / 2, 18.5);
+        front.restore();
+      }
 
       const units = state.fleet.filter(unit => Number.isFinite(unit.x) && Number.isFinite(unit.y))
         .map(unit => ({ unit, position: project([unit.x, unit.y], 2) }));

@@ -90,7 +90,11 @@
       target.searchParams.delete('giorno');
       if (target.pathname.startsWith('/cabina_di_regia')) target.searchParams.set('modalita', 'pilota');
       if (!ticket) ticket = target.pathname.startsWith('/portale-cliente') ? 'CL-06' : 'RESA-06';
-    } else if (view.archive) target.searchParams.set('giorno', view.day.date);
+    } else if (view.archive) {
+      target.searchParams.set('giorno', view.day.date);
+      // a un'ora precisa: la stessa ora anche nella pagina di arrivo; a fine giornata non c'è un'ora da portare
+      if (view.calendar.at != null) target.searchParams.set('ora', short.format(view.calendar.at));
+    }
     if (ticket) target.searchParams.set('ticket', ticket);
     return target.pathname + target.search;
   }
@@ -101,11 +105,13 @@
     const message = root.querySelector('.calendar-message');
     const liveUrl = new URL(location.href);
     liveUrl.searchParams.delete('giorno');
+    liveUrl.searchParams.delete('ora');
     live.href = liveUrl.href;
     field.addEventListener('change', () => {
       if (!field.value || !field.checkValidity()) return;
       const url = new URL(location.href);
       url.searchParams.set('giorno', field.value);
+      url.searchParams.delete('ora');
       location.assign(url.href);
     });
     return view => {

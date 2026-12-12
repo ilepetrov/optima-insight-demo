@@ -355,6 +355,11 @@ test('le tre funzioni servono la Manutenzione e il cliente non riceve le misure'
   // R2: la vista interna entra nel calendario per la Cabina, mai in quello del cliente
   const calendar = await (await cabina(get('cabina-anno', 'giorno=2023-08-23&ora=12:00'))).json();
   assert.deepEqual(calendar.maintenance, simulated);
+  // la Cabina, senza gettone, vede la fila ferma e il ticket aperto alle 12:00 del 23 agosto
+  assert.deepEqual(calendar.maintenance.file_ferme, ['F031']);
+  const trk = calendar.maintenance.ticket.find(ticket => ticket.id === 'TRK-001');
+  assert.equal(trk.chiuso_il, null);
+  assert.equal(trk.punto, 'Fila F031');
   const customerYear = await (await portal(get('portale-cliente', 'anno=1&giorno=2023-08-23&ora=12:00', 'client'))).json();
   assert.equal(customerYear.day.date, '2023-08-23');
   assert.equal(customerYear.maintenance, undefined);
