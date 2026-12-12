@@ -4,16 +4,26 @@
 #simulato { display: inline-block; color: var(--amber); background: var(--warning-bg); border: 1px solid var(--warning-border); padding: 5px 9px; border-radius: 6px; }
 .manutenzione .login { margin: 22px 0; }
 .maintenance-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
-.manutenzione :is(select, textarea) { min-width: 0; max-width: 100%; min-height: 44px; padding: 7px 10px; font: inherit; color: var(--text); border: 1px solid var(--control-border); border-radius: 7px; background: var(--field); }
+.manutenzione :is(select, textarea, input[type='text']) { min-width: 0; max-width: 100%; min-height: 44px; padding: 7px 10px; font: inherit; color: var(--text); border: 1px solid var(--control-border); border-radius: 7px; background: var(--field); }
 .manutenzione :is(input, select, textarea) { font-size: 1rem; }
 .manutenzione button { min-height: 44px; }
-.manutenzione :is(textarea, summary):focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.manutenzione :is(textarea, input, summary):focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 .manutenzione #stato:not(:empty) { margin: 0 0 16px; }
 .maintenance-coverage dl { margin-bottom: 8px; }
 .maintenance-coverage dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .maintenance-coverage dt { font-weight: 650; }
 .maintenance-coverage dd { color: var(--muted); font-variant-numeric: tabular-nums; }
-.maintenance-tickets { margin-top: 16px; }
+.maintenance-grass { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.maintenance-grass li { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.maintenance-grass img { display: block; width: 100%; height: auto; border-radius: 7px; border: 1px solid var(--line); }
+.maintenance-grass strong { font-size: .9rem; overflow-wrap: anywhere; }
+.maintenance-grass span { color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.maintenance-hail, .maintenance-tickets { margin-top: 16px; }
+.maintenance-hail ul { list-style: none; margin: 0; padding: 0; }
+.maintenance-hail li { padding: 10px 0; border-top: 1px solid var(--line); }
+.maintenance-hail dl { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 6px; }
+.maintenance-hail dt { font-size: .83rem; color: var(--muted); }
+.maintenance-hail dd { font-variant-numeric: tabular-nums; }
 .maintenance-tickets header { align-items: center; }
 .maintenance-tickets ul { list-style: none; margin: 0; padding: 0; }
 .maintenance-tickets li { border-top: 1px solid var(--line); }
@@ -30,8 +40,12 @@
 .maintenance-ticket-body dd { font-variant-numeric: tabular-nums; }
 .maintenance-ticket-body button { margin-top: 9px; }
 .maintenance-ticket-body label, .maintenance-ticket-body textarea { display: block; }
+.maintenance-ticket-body figure { margin: 10px 0; }
+.maintenance-ticket-body img { display: block; width: min(100%, 320px); height: auto; border-radius: 7px; border: 1px solid var(--line); }
+.maintenance-ticket-body input[type='text'] { display: block; width: min(100%, 550px); margin: 4px 0 8px; }
 .maintenance-ticket-body textarea { width: min(100%, 550px); margin-top: 4px; resize: vertical; }
 .maintenance-ticket-body [role='alert'] { color: var(--amber); }
+.maintenance-ticket-body [role='status'] { color: var(--green); }
 @media (max-width: 540px) {
   .manutenzione main { padding-inline: 14px; }
   .maintenance-coverage dl div { grid-template-columns: 1fr; }

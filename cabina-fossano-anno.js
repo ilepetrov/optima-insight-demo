@@ -5,6 +5,47 @@
   const phases = { TRANSFER: 'Trasferimento', DEPLOY: 'Preparazione', CLEAN: 'Pulizia', RETRACT: 'Ritiro',
     RIENTRO: 'Rientro', RIFORNIMENTO: 'Rifornimento', STOW: 'Fermo', EMERGENZA: 'Emergenza' };
 
+  const decimal = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
+  // un valore che manca si dichiara, non diventa 0
+  const measure = (value, unit) => value == null ? 'non misurato' : decimal.format(value) + (unit === '°' ? '' : ' ') + unit;
+  const origin = 'Gemello digitale di Fossano (simulazione)';
+
+  // Casi ed eventi della manutenzione. La vista arriva dal calendario della Cabina e manca per il cliente:
+  // senza, non si inventa niente. L'area è il settore del ticket; fuori dai settori (il perimetro) resta il suo nome.
+  // Una lista che manca non deve fermare il disegno della Cabina (regola 4): niente casi da quella lista.
+  function maintenanceOf(view, end) {
+    const maintenance = view.payload.maintenance;
+    const cases = [], events = [];
+    if (!maintenance) return { cases, events, stuck: new Set(), protection: false };
+    const areaOf = point => sites.find(site => site.rows.some(row => point === 'Fila ' + row.id)
+      || point.startsWith('Settore ' + site.id + ' '))?.id ?? point;
+    const kinds = { inclinazione: { label: 'Fila ferma', priority: 3 }, sfalcio: { label: 'Erba oltre soglia', priority: 1 } };
+    for (const ticket of maintenance.ticket ?? []) {
+      const kind = kinds[ticket.tipo];
+      if (!kind) continue;
+      const opened = Date.parse(ticket.aperto_il);
+      const read = ticket.rilevazione || {};
+      const reason = ticket.tipo === 'inclinazione'
+        ? ticket.punto + ' ferma a ' + measure(read.valore, '°') + ' mentre il sole chiede ' + measure(read.riferimento, '°') + '.'
+        : ticket.punto + ': erba a ' + measure(read.valore, 'cm') + ', soglia ' + measure(read.soglia, 'cm') + '.';
+      if (ticket.chiuso_il === null) cases.push({ id: ticket.id, label: kind.label, area: areaOf(ticket.punto), owner: 'Cabina',
+        priority: kind.priority, status: 'Aperto', changed: opened, reason });
+      if (opened >= view.day.start && opened <= end) events.push({ minute: opened, title: kind.label, detail: reason,
+        actor: 'Cabina', ticket: ticket.id, sector: areaOf(ticket.punto), source: origin });
+    }
+    let protection = false;
+    for (const hail of maintenance.grandine ?? []) {
+      const warned = Date.parse(hail.avviso_il);
+      const ended = hail.protezione_al === null ? null : Date.parse(hail.protezione_al);
+      if (hail.protezione_dal !== null && ended === null) protection = true;
+      if (warned >= view.day.start && warned <= end) events.push({ minute: warned, title: 'Protezione dalla grandine',
+        detail: 'Avviso di grandine: le file vanno in posizione di protezione.', actor: 'Cabina', source: origin });
+      if (ended !== null && ended >= view.day.start && ended <= end) events.push({ minute: ended, title: 'Protezione dalla grandine',
+        detail: 'Fine della protezione: le file riprendono a inseguire il sole.', actor: 'Cabina', source: origin });
+    }
+    return { cases, events, stuck: new Set(maintenance.file_ferme || []), protection };
+  }
+
   function operations(view) {
     const { sample, day, calendar, jobs, faults } = view;
     const end = Math.min(view.ledgerTime, day.end - 1);
@@ -42,6 +83,9 @@
         source: report.reportId ? 'Software di bordo (simulazione)' : 'Gemello digitale di Fossano (simulazione)',
       });
     }
+    const upkeep = maintenanceOf(view, end);
+    cases.push(...upkeep.cases);
+    events.push(...upkeep.events);
     events.sort((left, right) => left.minute - right.minute);
     const chosen = job ? sites[job.sector] : null;
     const finished = job?.verifiedAt != null && job.verifiedAt <= end;
@@ -51,9 +95,9 @@
       ac: sample.missing === i ? null : sample.inverters[i] / 250000, alarm: sample.alarm === i,
       quality: sample.missing === i ? 'missing' : 'fresh' }));
     return {
-      annual: view, job, cases, events, reports, turn: day.start, lastSample: view.ledgerTime, energy: view.today.export / 1000000,
+      annual: view, job, cases, events, reports, stuck: upkeep.stuck, protection: upkeep.protection, turn: day.start, lastSample: view.ledgerTime, energy: view.today.export / 1000000,
       cleaned: new Set(job?.board ? job.board.rows.filter(row => row.at <= end).map(row => row.id)
-        : chosen?.rows.slice(0, job.stage.rows).map(row => row.id) || []),
+        : chosen ? cleanedRows(chosen.rows, job.stage.rows) : []),
       control: new Set(chosen?.rows.slice(16).map(row => row.id) || []),
       power: { expected, exported, signals, restricted: sample.losses[2] > 0, curtailedMw: sample.losses[2] / 250000 },
       weather: { poa: sample.poa, air: sample.air, gust: sample.gust, module: sample.air + sample.poa * .024,
@@ -68,6 +112,24 @@
         reported: job?.board ? reports.filter(report => report.missionId === job.mission).reduce((total, report) => total + report.rows, 0)
           : reports.length ? 16 : 0 },
     };
+  }
+
+  // Fila e posizione del RoboClean `unit` nel quarto d'ora di pulizia `pairs`, a `frac` del quarto d'ora.
+  // Le otto file del robot sono quattro colonne (fila 2c a nord, 2c + 1 a sud, a→b verso sud): le percorre
+  // a serpentina, verso sud nelle colonne pari e verso nord nelle dispari. La fine di una fila è a 3 m
+  // dall'inizio della successiva, o a un passo fra colonne quando cambia colonna.
+  function cleaningPoint(rows, unit, pairs, frac) {
+    const column = unit * 4 + Math.floor(pairs / 2);
+    const north = column % 2 === 1;
+    const row = rows[2 * column + (north ? 1 - pairs % 2 : pairs % 2)];
+    const t = north ? 1 - frac : frac;
+    return { row, x: row.a[0] + (row.b[0] - row.a[0]) * t, y: row.a[1] + (row.b[1] - row.a[1]) * t };
+  }
+
+  // Le `count` file già pulite: per ogni RoboClean le prime delle sue otto, nell'ordine di cleaningPoint.
+  // Si alternano i due robot, quindi le file sono sempre `count`.
+  function cleanedRows(rows, count) {
+    return Array.from({ length: count }, (_, n) => cleaningPoint(rows, n % 2, Math.floor(n / 2), 0).row.id);
   }
 
   function source(connection) {
@@ -94,11 +156,11 @@
               battery: reading.battery, missionId: active.mission, mode: 'Software di bordo in simulazione',
               used: arrived ? received.missionKwh : null, report };
           }
-          const row = working && active ? sites[active.sector].rows[i * 8 + sample.pairs] : null;
+          const point = working && active ? cleaningPoint(sites[active.sector].rows, i, sample.pairs, frac) : null;
+          const row = point?.row;
           const status = active?.stage.status;
           const phase = row ? 'Pulizia' : status?.startsWith('Sospeso') ? status : 'In base';
-          const x = row ? row.a[0] + (row.b[0] - row.a[0]) * (sample.pairs % 2 ? 1 - frac : frac) : baseX;
-          return { id: names[i], x, y: row ? row.a[1] : baseY, phase, row: row?.id, missionId: active?.mission,
+          return { id: names[i], x: point ? point.x : baseX, y: point ? point.y : baseY, phase, row: row?.id, missionId: active?.mission,
             battery: Math.min(100, sample.battery[i] + frac * (working ? -2.3 : 1.8)),
             mode: row ? 'Pulizia a secco' : 'Sosta', used: active ? sample.pairs * .575 : 0,
             report };
@@ -117,6 +179,9 @@
       if (token) params.set('pilota', '1');
       if (replay) params.set('collaudo', replay);
       if (day) params.set('giorno', day);
+      // l'ora vale solo con il giorno: il server la ignora altrimenti
+      const hour = new URLSearchParams(location.search).get('ora');
+      if (day && hour) params.set('ora', hour);
       const ticket = new URLSearchParams(location.search).get('ticket');
       if (ticket) params.set('ticket', ticket);
       const response = await fetch('/.netlify/functions/cabina-anno?' + params, {
@@ -154,5 +219,12 @@
     return { ...source(connection), access: connection.frame().payload.access, stop: connection.stop, work, handover, trials, period };
   }
 
-  window.SolarOakCabinaAnno = { open };
+  // Dalla Cabina pilota (pannello di gestione montato) la Manutenzione vera, con la stessa sessione; dalla
+  // simulazione quella simulata, senza accesso. Giorno e ora seguono la Cabina.
+  function maintenanceLink(view, pilota) {
+    return { href: api.calendarHref('./manutenzione.html?da=cabina' + (pilota ? '' : '&modalita=simulazione'), view),
+      label: pilota ? 'Manutenzione' : 'Manutenzione simulata' };
+  }
+
+  window.SolarOakCabinaAnno = { open, operations, cleaningPoint, cleanedRows, maintenanceLink };
 })();

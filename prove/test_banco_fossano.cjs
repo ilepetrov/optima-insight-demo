@@ -4,13 +4,14 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { pathToFileURL } = require('node:url');
 const { buildComparison, seedSql } = require('./banco_fossano.cjs');
+const { privateCi } = require('./percorsi.cjs');
 const { prepare } = require('./prepara_netlify_performance.cjs');
 
 const comparison = buildComparison();
 
 test('il confronto di Fossano è riproducibile e mantiene distinti periodo comune e verifica del ticket', () => {
-  const directory = path.resolve(__dirname, '../../.codex_private_ci/supabase/migrations');
-  const migration = fs.readdirSync(directory).find(name => name.endsWith('_fossano_banco_prove.sql'));
+  const directory = path.join(privateCi, 'supabase/migrations');
+  const migration = fs.readdirSync(directory).find(name => name.endsWith('_fossano_tracker_banco.sql'));
   assert.ok(fs.readFileSync(path.join(directory, migration), 'utf8').trimEnd().endsWith(seedSql(comparison).trimEnd()));
   assert.deepEqual(comparison, buildComparison());
   const [early, delayed] = comparison.variants;
@@ -18,9 +19,10 @@ test('il confronto di Fossano è riproducibile e mantiene distinti periodo comun
   assert.equal(comparison.mission, 'CL-06');
   assert.equal(early.startsAt, comparison.from);
   assert.equal(delayed.startsAt - early.startsAt, 48 * 3600000);
-  assert.equal(early.exportedWh - delayed.exportedWh, 183756);
+  // sole PVGIS a tracker (9d930f4): prima 183756 e [2530, 2728]
+  assert.equal(early.exportedWh - delayed.exportedWh, 206898);
   assert.deepEqual([early.robotMinutes, delayed.robotMinutes], [240, 240]);
-  assert.deepEqual([early.proof.recoveryWh, delayed.proof.recoveryWh], [2530, 2728]);
+  assert.deepEqual([early.proof.recoveryWh, delayed.proof.recoveryWh], [2422, 2624]);
   assert.ok(comparison.variants.every(variant => variant.proof.verifiedAt < comparison.until
     && variant.proof.minutes === 30 && variant.rows === 16 && variant.proof.outcome === 'confermato'));
 });

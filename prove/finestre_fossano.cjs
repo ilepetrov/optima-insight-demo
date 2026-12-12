@@ -44,13 +44,15 @@ function interventionSlots(year, epoch) {
 function interventionSlotsSql(year, epoch) {
   const values = interventionSlots(year, epoch).map(row =>
     "  ('" + row.ticket + "', '" + row.sector + "', " + [row.rows, row.opens, row.closes, row.acceptUntil, row.gust].join(', ') + ')');
-  return "insert into solar_oak_pilot.intervention_slot (site_id, ticket_id, sector, rows, starts_at, ends_at, accept_until, gust)\n"
-    + "select '" + year.site.id + "', ticket, sector, rows, to_timestamp(opens / 1000.0), to_timestamp(closes / 1000.0),\n"
+  return "insert into solar_oak_pilot.intervention_slot (site_id, edition, ticket_id, sector, rows, starts_at, ends_at, accept_until, gust)\n"
+    + "select '" + year.site.id + "', '" + year.version + "', ticket, sector, rows, to_timestamp(opens / 1000.0), to_timestamp(closes / 1000.0),\n"
     + '  to_timestamp(cutoff / 1000.0), gust from (values\n' + values.join(',\n')
     + '\n) as source(ticket, sector, rows, opens, closes, cutoff, gust);\n';
 }
 
-function approvedWindow(decision, yearStart, epoch) {
+// La decisione e' registrata in tempo reale: va convertita con la velocita' a cui l'anno girava allora.
+function approvedWindow(decision, yearStart, epoch, speed) {
+  if (!Number.isFinite(speed) || speed <= 0) throw new Error('approvedWindow: velocita\' di registrazione della decisione mancante');
   const opens = Date.parse(decision.startsAt);
   const closes = Date.parse(decision.endsAt);
   const approvedAt = yearStart + (Date.parse(decision.at) - epoch) * speed;

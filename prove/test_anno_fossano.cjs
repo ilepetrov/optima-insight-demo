@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const meteo = require('../fossano-meteo-2023.json');
 const { buildYear, add, empty } = require('./motore_anno_fossano.cjs');
-const { calendar, period } = require('../netlify/lib/anno-fossano.cjs');
+const { calendar, period, speed } = require('../netlify/lib/anno-fossano.cjs');
+const { quarterAt } = require('../netlify/lib/tempo-fossano.js');
 const { record } = require('../fossano-verifica.js');
 const { virtualReadings } = require('../cabina-parco-fonti.js');
 const { sites } = require('../cabina-simulazione.js');
@@ -10,7 +11,7 @@ const { sites } = require('../cabina-simulazione.js');
 const january = buildYear(meteo, 31);
 const annual = buildYear(meteo);
 const epoch = Date.parse('2026-11-28T08:00:00Z');
-const atReal = simulated => epoch + (simulated - annual.start) / 60;
+const atReal = simulated => epoch + (simulated - annual.start) / speed;
 const link = path => new URL(path, 'https://solar-oak-test.invalid');
 
 function sheetAt(time, role, reference) {
@@ -194,4 +195,51 @@ test('una verifica sotto soglia con energia zero resta distinta da un dato assen
   assert.equal(absent.outcome, 'inconcludente');
   assert.equal(absent.recoveryWh, null);
   assert.equal(absent.gain, null);
+});
+
+test('il sole dell’anno è quello di un tracker', () => {
+  assert.match(meteo.radiationSource, /trackingtype=1/);
+  assert.equal(meteo.beam.length, 8760);
+  assert.ok(meteo.beam.every((b, h) => b >= 0 && b <= meteo.hours[h][0]));
+  const annuo = meteo.hours.reduce((s, h) => s + h[0], 0);
+  assert.ok(annuo > 1736137 * 1.08 && annuo < 1736137 * 1.45); // 1 736 137 Wh/m² = piano fisso a 25°, file dell'11 dicembre
+});
+
+test('l’anno vivo va a velocità 12, il collaudo CL-06 a 60', () => {
+  const { speed, replaySpeed, cl06 } = require('../netlify/lib/anno-fossano.cjs');
+  assert.equal(speed, 12);
+  assert.equal(replaySpeed, 60);
+  assert.equal(cl06.period, (cl06.until - cl06.from) / 60 + 120000);
+});
+
+test('un giorno d’archivio si può fermare a un’ora precisa', () => {
+  const run = buildYear(meteo);
+  const roma = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const day = run.days.find(d => d.date === '2023-08-28');
+  const view = calendar(run, Date.now(), link('/?giorno=2023-08-28&ora=16:00'), 'cabina');
+  assert.equal(view.calendar.at, quarterAt(day, run.quarter, '16:00'));
+  assert.equal(roma.format(view.calendar.at), '16:00');
+  // oltre l'ultimo quarto d'ora del giorno non c'è niente: si torna a fine giornata
+  assert.equal(quarterAt(day, run.quarter, '23:59'), day.end);
+});
+
+test('ora senza giorno o fuori formato si ignora', () => {
+  const run = buildYear(meteo);
+  for (const q of ['/?ora=16:00', '/?giorno=2023-08-28&ora=25:00', '/?giorno=2023-08-28&ora=7:5']) {
+    const view = calendar(run, Date.now(), link(q), 'cabina');
+    assert.ok(view);
+    assert.equal(view.calendar.at, undefined);
+  }
+});
+
+test('la decisione del rapporto di bordo porta la sua velocità: senza, si rifiuta', () => {
+  const { approvedWindow } = require('./finestre_fossano.cjs');
+  const board = require('./fossano-cl06-bordo.json');
+  // rigenerato da roboclean_fossano.cjs --rapporti-collaudo, che registra la decisione all'anno vivo (12); prima 60
+  assert.equal(board.speed, 12);
+  const { speed: _ignored, ...senza } = board;
+  assert.throws(() => approvedWindow(senza.decision, annual.start, Date.parse(require('../fossano-lancio.json').epochUtc), senza.speed), /velocit/);
+  const window = approvedWindow(board.decision, annual.start, Date.parse(require('../fossano-lancio.json').epochUtc), board.speed);
+  assert.equal(window.ticket, 'RESA-06');
+  assert.ok(buildYear(meteo, 32, { window, boardReports: board.reports }).jobs.some(job => job.mission === 'CL-06'));
 });

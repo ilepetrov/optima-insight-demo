@@ -21,22 +21,27 @@ async function call(project, authorization, rpc, params, timeout = 7500) {
   }
 }
 
-async function stati(project, authorization, view, audience) {
-  const parts = [view, view.next].filter(Boolean);
-  const customer = audience === 'cliente';
-  const refs = [...new Set(parts.flatMap(part => [
-    ...part.jobs.map(job => customer ? job.mission : job.id),
-    ...(customer ? [] : (part.faults || []).map(fault => fault.id)),
-  ]).filter(Boolean))];
-  if (!refs.length) return {};
-  const result = await call(project, authorization, 'fossano_ticket_stati', { p_refs: refs, p_view: audience }, 2800);
+async function statiDi(project, authorization, refs, audience) {
+  const unique = [...new Set(refs.filter(Boolean))];
+  if (!unique.length) return {};
+  const result = await call(project, authorization, 'fossano_ticket_stati', { p_refs: unique, p_view: audience }, 2800);
   return result.body ?? null;
+}
+
+// Stati di tutti i ticket che la vista mostra: pulizie, guasti e, tranne che al cliente, i TRK e SFA della
+// manutenzione. Un ticket non chiesto resterebbe «Da prendere in carico» anche se qualcuno l'ha preso.
+function stati(project, authorization, view, audience) {
+  const customer = audience === 'cliente';
+  return statiDi(project, authorization, [view, view.next].filter(Boolean).flatMap(part => [
+    ...part.jobs.map(job => customer ? job.mission : job.id),
+    ...(customer ? [] : [...(part.faults || []), ...(part.maintenance?.ticket || [])].map(item => item.id)),
+  ]), audience);
 }
 
 async function operazione(project, request, url) {
   if (!['GET', 'POST'].includes(request.method)) return { status: 405, error: 'Metodo non disponibile.' };
   const ticket = url.searchParams.get('ticket') || '';
-  if (!/^(RESA-\d{2,3}|INV-\d{3})$/.test(ticket)) return { status: 400, error: 'Identificativo del ticket non valido.' };
+  if (!/^(RESA-\d{2,3}|INV-\d{3}|TRK-\d{3}|SFA-\d{3})$/.test(ticket)) return { status: 400, error: 'Identificativo del ticket non valido.' };
   const params = { p_ticket: ticket, p_action: 'read' };
   if (request.method === 'POST') {
     if (request.headers.get('Origin') !== url.origin) return { status: 403, error: 'Richiesta non autorizzata.' };
@@ -153,4 +158,4 @@ async function banco(project, request, url) {
   return result.status === 503 ? { status: 503, error: 'Banco di prova temporaneamente non disponibile.' } : result;
 }
 
-module.exports = { stati, operazione, agenda, pianificazione, collaudo, consegne, banco };
+module.exports = { stati, statiDi, operazione, agenda, pianificazione, collaudo, consegne, banco };

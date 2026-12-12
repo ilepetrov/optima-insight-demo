@@ -18,6 +18,7 @@ const publicAssets = [
   'cabina-parco.css', 'solaroak-ui.css', 'cabina-simulazione.js', 'cabina-ticket.js', 'cabina-piano.js', 'cabina-consegne.js', 'cabina-banco.js',
   'orologio-turno.js', 'recupero_accesso.html', 'cabina.webmanifest',
   'icone/solar-oak-ufficiale.png', 'icone/solar-oak-ufficiale.svg', 'icone/solar-oak-ui.svg',
+  'icone/erba-bassa.svg', 'icone/erba-media.svg', 'icone/erba-alta.svg', 'icone/erba-tagliata.svg',
   'performance.html', 'performance.css', 'performance.js', 'performance-dati.js', 'performance-config.js',
   'portale-cliente.html', 'portale-cliente.css', 'portale-cliente.js',
   'utenti.html', 'utenti.css', 'utenti.js', 'attiva-accesso.html', 'attiva-accesso.js',
@@ -71,7 +72,7 @@ function buildDataset() {
 
 function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, boardReports } = {}) {
   if (!Number.isSafeInteger(epoch) || epoch <= 0) throw new Error('Origine del calendario non valida');
-  const window = decision ? approvedWindow(decision, meteo.start, epoch) : undefined;
+  const window = decision ? approvedWindow(decision, meteo.start, epoch, calendarSpeed) : undefined;
   const year = buildYear(meteo, days, { window, boardReports });
   fs.mkdirSync(work, { recursive: true });
   const release = fs.mkdtempSync(path.join(work, decision ? 'gemello-fossano-' : 'performance-netlify-'));
@@ -108,11 +109,19 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
   fs.writeFileSync(path.join(functionDir, 'turno-generato.mjs'), artifact);
   fs.writeFileSync(path.join(portalDir, 'turno-generato.mjs'), artifact);
   const calendar = 'module.exports=' + JSON.stringify({ ...year, epoch }) + ';\n';
+  const launchEpoch = Date.parse(launch.epochUtc);
   const playback = [cl06Board, cl06WindBoard].map(board => {
-    const window = approvedWindow(board.decision, meteo.start, Date.parse(launch.epochUtc));
+    const window = approvedWindow(board.decision, meteo.start, launchEpoch, board.speed);
     const timeline = buildYear(meteo, 32, { window, boardReports: board.reports });
     const days = timeline.days.slice(-2);
     const jobs = timeline.jobs.filter(job => job.mission === 'CL-06');
+    // La decisione del rapporto di bordo è registrata un quarto d'ora dopo l'apertura del ticket, all'origine di
+    // fossano-lancio.json (roboclean_fossano.cjs, scenario): con l'origine spostata, in avanti o indietro, si ferma qui.
+    const recordedAt = new Date(launchEpoch + (jobs[0].at + timeline.quarter - timeline.start) / board.speed).toISOString();
+    if (board.decision.at !== recordedAt) {
+      throw new Error('Rapporti di bordo del collaudo registrati per un\'altra origine del calendario ('
+        + board.decision.at + ', attesa ' + recordedAt + '): rigenerali con roboclean_fossano.cjs --rapporti-collaudo');
+    }
     if (board.gust) {
       const { start, end, ms } = board.gust;
       const job = jobs[0];
@@ -134,6 +143,9 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
     fs.writeFileSync(path.join(dir, 'cl06-vento-generato.cjs'), playback[1]);
     fs.copyFileSync(path.join(owner, 'netlify', 'lib', 'anno-fossano.cjs'), path.join(dir, 'anno-fossano.cjs'));
     fs.copyFileSync(tempo, path.join(dir, 'tempo-fossano.js'));
+    for (const name of ['manutenzione-fossano.cjs', 'fossano-tracker.js']) {
+      fs.copyFileSync(path.join(owner, 'netlify', 'lib', name), path.join(dir, name));
+    }
   }
   fs.writeFileSync(path.join(release, 'netlify.toml'), '[build]\n  publish = "public"\n  functions = "functions"\n\n[functions]\n  node_bundler = "esbuild"\n');
   fs.writeFileSync(path.join(publicDir, 'index.html'), `<!doctype html>
@@ -185,13 +197,14 @@ function prepare({ days = 365, epoch = Date.parse(launch.epochUtc), decision, bo
     samples: dataset.samples.length, verified: dataset.evidence.recoveredKwh, annual: { days: year.days.length, epoch, version: year.version } };
 }
 
+// Righe dell'edizione dell'anno (year.version). I ticket TRK e SFA non hanno missione: mission_id null.
 function ticketCatalogSql(year, epoch) {
   const quote = value => value === null ? 'null' : "'" + value.replaceAll("'", "''") + "'";
-  const entries = [...year.jobs, ...year.faults].map(ticket => {
+  const entries = [...year.jobs, ...year.faults, ...year.maintenance.tickets].map(ticket => {
     const opensAt = new Date(epoch + (ticket.at - year.start) / calendarSpeed).toISOString();
-    return '  (' + [year.site.id, ticket.id, ticket.mission || null, opensAt].map(quote).join(', ') + ')';
+    return '  (' + [year.site.id, year.version, ticket.id, ticket.mission || null, opensAt].map(quote).join(', ') + ')';
   });
-  return 'insert into solar_oak_pilot.ticket_catalog (site_id, ticket_id, mission_id, opens_at) values\n'
+  return 'insert into solar_oak_pilot.ticket_catalog (site_id, edition, ticket_id, mission_id, opens_at) values\n'
     + entries.join(',\n') + ';\n';
 }
 

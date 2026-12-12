@@ -17,6 +17,12 @@ export default async function performanceTurno(request) {
   if (status !== 200) return answer({ error }, status);
   const url = new URL(request.url);
   const replay = annual.playbackOf(url.searchParams);
+  if (url.searchParams.get('manutenzione') === '1') {
+    if (replay) return answer({ error: 'La Manutenzione non si apre durante il collaudo.' }, 400);
+    const view = annual.manutenzione(year, year.epoch, url, 'performance');
+    if (!view) return answer({ error: 'Giorno fuori dal calendario di Fossano.' }, 404);
+    return answer({ ...view, work: await tickets.statiDi(project, authorization, view.ticket.map(item => item.id), 'performance') });
+  }
   if (replay) {
     const demo = await annual.collaudo(replay === 'cl06-vento' ? cl06Wind : cl06, url, 'performance', project, authorization);
     return answer(demo.body ? { ...demo.body, access } : { error: demo.error }, demo.status);

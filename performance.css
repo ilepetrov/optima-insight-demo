@@ -141,6 +141,7 @@ main { max-width: 1300px; padding: 26px 20px 60px; margin: 0 auto; }
 .inverter { --loss-color: #ec9481; }
 .grid { --loss-color: #78c5e0; }
 .residual { --loss-color: #a7adc2; }
+.tracker { --loss-color: #b9a3e3; }
 .ledger { display: grid; margin-top: 11px; }
 .ledger > div, .report { display: flex; justify-content: space-between; gap: 7px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .87rem; }
 .ledger dd, .report small { text-align: right; }

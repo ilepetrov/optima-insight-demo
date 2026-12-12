@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" width="400" height="240" role="img" aria-label="Erba tagliata dal RoboClean">
+<rect width="400" height="240" fill="#dbe9f2"/>
+<rect y="190" width="400" height="50" fill="#8a7458"/>
+<g fill="#a9c26b"><path d="M18 200 L22 185 L27 200Z"/><path d="M48 200 L52 184 L57 200Z"/><path d="M78 200 L82 183 L87 200Z"/><path d="M108 200 L112 182 L117 200Z"/><path d="M138 200 L142 181 L147 200Z"/><path d="M168 200 L172 180 L177 200Z"/><path d="M198 200 L202 190 L207 200Z"/><path d="M228 200 L232 189 L237 200Z"/><path d="M258 200 L262 188 L267 200Z"/><path d="M288 200 L292 187 L297 200Z"/><path d="M318 200 L322 186 L327 200Z"/><path d="M348 200 L352 185 L357 200Z"/><path d="M378 200 L382 184 L387 200Z"/></g><path d="M0 196H400M0 214H400" stroke="#c8d89a" stroke-width="3" stroke-dasharray="14 8"/>
+<rect width="400" height="34" fill="#17361f"/>
+<text x="200" y="23" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#fff" textLength="380" lengthAdjust="spacingAndGlyphs">Dati di prova · immagine simulata</text>
+</svg>

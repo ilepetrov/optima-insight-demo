@@ -10,7 +10,15 @@
     return Math.min(replay.until, replay.from + elapsed * speed);
   }
 
-  const api = { position, playbackOf };
+  const rome = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+  // Inizio del primo quarto d'ora del giorno la cui ora di Roma e' >= ora ('HH:MM'); day.end se non ce n'e'.
+  function quarterAt(day, quarter, ora) {
+    for (let at = day.start; at < day.end; at += quarter) if (rome.format(at) >= ora) return at;
+    return day.end;
+  }
+
+  const api = { position, playbackOf, quarterAt };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SolarOakTempoFossano = api;
 })();

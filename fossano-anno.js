@@ -7,6 +7,7 @@
   const short = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
   const monthName = new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', month: 'long' });
   const when = at => at == null ? '—' : format.format(at);
+  const pace = speed => speed === 60 ? '1 ora simulata al minuto' : speed + ' minuti simulati al minuto';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   const combine = (prior, current) => Object.fromEntries(Object.entries(prior).map(([key, value]) =>
@@ -70,7 +71,7 @@
         const packet = otherDay ? { ...payload, ...otherDay } : payload;
         const { day } = packet;
         if (!date && !calendar.replay && live >= payload.day.end && payload.day.end < calendar.end && now >= retryAt) refresh();
-        const at = date ? day.end : Math.max(day.start, Math.min(day.end, live));
+        const at = date ? (calendar.at ?? day.end) : Math.max(day.start, Math.min(day.end, live));
         const count = Math.min(day.samples.length, Math.floor((at - day.start) / calendar.quarter));
         const ledgerTime = Math.min(day.end - 1, day.start + count * calendar.quarter);
         if (cached?.day !== day || cached.count !== count) cached = slice(packet, count, ledgerTime);
@@ -89,7 +90,12 @@
       target.searchParams.delete('giorno');
       if (target.pathname.startsWith('/cabina_di_regia')) target.searchParams.set('modalita', 'pilota');
       if (!ticket) ticket = target.pathname.startsWith('/portale-cliente') ? 'CL-06' : 'RESA-06';
-    } else if (view.archive) target.searchParams.set('giorno', view.day.date);
+    } else if (view.archive) {
+      target.searchParams.set('giorno', view.day.date);
+      // a un'ora precisa: la stessa ora anche nella pagina di arrivo; a fine giornata, o con un'ora oltre l'ultimo
+      // quarto d'ora (calendar.at == day.end, che si scriverebbe 00:00), non c'è un'ora da portare
+      if (view.calendar.at != null && view.calendar.at < view.day.end) target.searchParams.set('ora', short.format(view.calendar.at));
+    }
     if (ticket) target.searchParams.set('ticket', ticket);
     return target.pathname + target.search;
   }
@@ -100,11 +106,13 @@
     const message = root.querySelector('.calendar-message');
     const liveUrl = new URL(location.href);
     liveUrl.searchParams.delete('giorno');
+    liveUrl.searchParams.delete('ora');
     live.href = liveUrl.href;
     field.addEventListener('change', () => {
       if (!field.value || !field.checkValidity()) return;
       const url = new URL(location.href);
       url.searchParams.set('giorno', field.value);
+      url.searchParams.delete('ora');
       location.assign(url.href);
     });
     return view => {
@@ -116,9 +124,10 @@
       live.hidden = !view.archive || Boolean(replay);
       const state = view.stale ? 'Connessione interrotta · aggiornamento in attesa'
         : replay ? replay.label + (view.liveAt >= replay.until ? ' · esito disponibile · ripetizione automatica'
-          : ' · avanzamento automatico · 1 ora simulata al minuto')
+          : ' · avanzamento automatico · ' + pace(view.calendar.speed))
         : view.waiting ? 'Apertura del giorno successivo…' : view.closed ? 'Anno simulato completato'
-          : view.archive ? 'Consultazione a fine giornata' : 'Avanzamento automatico · 1 ora simulata al minuto';
+          : view.archive ? (view.calendar.at != null && view.calendar.at < view.day.end ? 'Consultazione alle ' + short.format(view.calendar.at) : 'Consultazione a fine giornata')
+            : 'Avanzamento automatico · ' + pace(view.calendar.speed);
       if (message.textContent !== state) message.textContent = state;
     };
   }

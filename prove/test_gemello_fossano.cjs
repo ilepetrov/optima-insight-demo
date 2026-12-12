@@ -115,7 +115,7 @@ test('una riprogrammazione cambia esecuzione, produzione e verifica sulla stessa
 
 test('il vento successivo all’approvazione interrompe l’ordine senza creare un esito verificato', () => {
   const decision = receipt(alternative, 'reschedule', reference.at + 2 * baseline.quarter);
-  const window = approvedWindow(decision, baseline.start, epoch);
+  const window = approvedWindow(decision, baseline.start, epoch, speed);
   const firstHour = (alternative.opens - meteo.start) / 3600000;
   assert.equal(firstHour % 1, 0);
   const hours = [...meteo.hours];
@@ -142,8 +142,65 @@ test('il vento successivo all’approvazione interrompe l’ordine senza creare 
 
 test('il collaudo rifiuta decisioni tardive e assegnazioni appartenenti a un altro settore', () => {
   const decision = receipt(alternative, 'reschedule', reference.at);
-  assert.throws(() => approvedWindow({ ...decision, at: iso(wallTime(alternative.opens + baseline.quarter)) }, baseline.start, epoch),
+  assert.throws(() => approvedWindow({ ...decision, at: iso(wallTime(alternative.opens + baseline.quarter)) }, baseline.start, epoch, speed),
     /incompatibile con il calendario/);
-  const window = approvedWindow({ ...decision, sector: 'E' }, baseline.start, epoch);
+  const window = approvedWindow({ ...decision, sector: 'E' }, baseline.start, epoch, speed);
   assert.throws(() => buildYear(meteo, days, { window }), /non corrisponde al ticket/);
+});
+
+test('le file di Fossano sono nord-sud e stanno nei loro settori', () => {
+  const { sites, rowPitch } = require('../cabina-simulazione.js');
+  for (const site of sites) for (const row of site.rows) {
+    assert.equal(row.a[0], row.b[0]);
+    assert.ok(row.a[0] >= site.x && row.b[0] + 2 * 1.956 <= site.x + site.width);
+    assert.ok(row.a[1] >= site.y && row.b[1] <= site.y + site.depth);
+  }
+  // Tolleranza: in virgola mobile 41,8 − 32 dà 9,799999999999997, non 9,8.
+  assert.ok(Math.abs(sites[0].rows[2].a[0] - sites[0].rows[0].a[0] - rowPitch) < 1e-9);
+  const { TRACKER } = require('../netlify/lib/fossano-tracker.js');
+  assert.equal(TRACKER.gcr, (2 * require('../cabina-simulazione.js').stripWidth) / rowPitch);
+});
+
+// La vista dell'anno della Cabina è uno script del browser: lo si carica con un window finto.
+function cabinaAnno() {
+  const fs = require('node:fs'), vm = require('node:vm');
+  const window = { SolarOakAnno: {}, SolarOakDemo: require('../cabina-simulazione.js') };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cabina-fossano-anno.js'), 'utf8'), { window });
+  return window.SolarOakCabinaAnno;
+}
+
+test('nella vista dell’anno ogni RoboClean percorre le sue file senza salti', () => {
+  const plant = require('../cabina-simulazione.js');
+  const { cleaningPoint } = cabinaAnno();
+  for (const site of plant.sites) for (const unit of [0, 1]) {
+    const worked = [];
+    for (let pairs = 0; pairs < 8; pairs++) {
+      const start = cleaningPoint(site.rows, unit, pairs, 0), end = cleaningPoint(site.rows, unit, pairs, 1);
+      const { a, b } = start.row;
+      assert.equal(end.row, start.row);
+      assert.ok(Math.abs(Math.hypot(end.x - start.x, end.y - start.y) - Math.hypot(b[0] - a[0], b[1] - a[1])) < 1e-9);
+      if (pairs) {
+        const before = cleaningPoint(site.rows, unit, pairs - 1, 1);
+        assert.ok(Math.hypot(start.x - before.x, start.y - before.y) <= plant.rowPitch + 1e-9,
+          site.id + ' RoboClean ' + unit + ': salto prima di ' + start.row.id);
+      }
+      worked.push(start.row.id);
+    }
+    assert.deepEqual(worked.sort(), site.rows.slice(unit * 8, unit * 8 + 8).map(row => row.id));
+  }
+});
+
+test('nella vista dell’anno le file verdi sono quelle già pulite da ciascun RoboClean', () => {
+  const { sites } = require('../cabina-simulazione.js');
+  const { cleaningPoint, cleanedRows } = cabinaAnno();
+  for (const site of sites) for (let pairs = 0; pairs <= 8; pairs++) {
+    const cleaned = cleanedRows(site.rows, pairs * 2);
+    assert.equal(cleaned.length, pairs * 2);
+    for (const unit of [0, 1]) {
+      const own = site.rows.slice(unit * 8, unit * 8 + 8).map(row => row.id);
+      assert.equal(cleaned.filter(id => own.includes(id)).length, pairs, site.id + ' RoboClean ' + unit + ' dopo ' + pairs + ' file');
+      if (pairs) assert.ok(cleaned.includes(cleaningPoint(site.rows, unit, pairs - 1, 0).row.id));
+      if (pairs < 8) assert.ok(!cleaned.includes(cleaningPoint(site.rows, unit, pairs, 0).row.id));
+    }
+  }
 });

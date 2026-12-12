@@ -11,6 +11,7 @@ const { prepare } = require('./prepara_netlify_performance.cjs');
 const { calendar, speed } = require('../netlify/lib/anno-fossano.cjs');
 const { exceptions } = require('../netlify/lib/eccezioni-fossano.cjs');
 const { record } = require('../fossano-verifica.js');
+const { sites } = require('../cabina-simulazione.js');
 
 const days = 35;
 const epoch = Date.parse(require('../fossano-lancio.json').epochUtc);
@@ -44,6 +45,10 @@ test('CL-06 eseguita dal bordo via HTTP alimenta i rapporti e la verifica delle 
   assert.deepEqual(reports.map(report => report.completedRows.length), [8, 8]);
   assert.ok(reports.every(report => report.outcome === 'completata' && report.samples > 100
     && report.missionKwh > 0 && report.telemetry.some(point => point.mode === 'CLEAN')));
+  // il bordo lavora con gli assi scambiati: riportata nel parco, la telemetria in pulizia sta sulla sua fila nord-sud
+  const rows = new Map(sites.flatMap(site => site.rows).map(row => [row.id, row]));
+  assert.ok(reports.every(report => report.telemetry.filter(point => point.mode === 'CLEAN').every(({ x, y, row: id }) =>
+    x === rows.get(id).a[0] && y >= rows.get(id).a[1] && y <= rows.get(id).b[1])));
   return verifyRelease(t, reports);
 });
 

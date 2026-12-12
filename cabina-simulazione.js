@@ -16,6 +16,8 @@
   const ratedMwp = 5;
   const rowLength = 57;
   const stripWidth = 1.956;
+  // Passo fra le colonne di file del tracker (m): con due fasce da stripWidth dà il gcr di fossano-tracker.js.
+  const rowPitch = 9.8;
   const rowAreaSqm = 2 * rowLength * stripWidth;
   const nominalInverter = .9;
   const nominalAc = nominalInverter * 5;
@@ -23,11 +25,17 @@
     ['A', 'Nord-ovest', 27, 28], ['B', 'Nord', 139, 28], ['C', 'Nord-est', 251, 28],
     ['D', 'Sud-ovest', 27, 173], ['E', 'Sud', 139, 173],
   ].map(([id, name, x, y], sectorIndex) => {
-    const rows = Array.from({ length: 20 }, (_, i) => ({
-      id: 'F' + String(sectorIndex * 20 + i + 1).padStart(3, '0'), sector: id,
-      a: [x + 18, y + 13 + i * 5.6], b: [x + 18 + rowLength, y + 13 + i * 5.6],
-      control: id === 'C' && i >= 20 - controls,
-    }));
+    // File nord-sud a due a due: dieci colonne per settore, ognuna con una fila nella metà nord e una nella
+    // metà sud, separate da un varco di 3 m. a è la testa nord, b quella sud; le due fasce stanno a est di a.
+    const rows = Array.from({ length: 20 }, (_, i) => {
+      const column = Math.floor(i / 2), half = i % 2;
+      const a = [x + 5 + column * rowPitch, y + 13 + half * (rowLength + 3)];
+      return {
+        id: 'F' + String(sectorIndex * 20 + i + 1).padStart(3, '0'), sector: id,
+        a, b: [a[0], a[1] + rowLength],
+        control: id === 'C' && i >= 20 - controls,
+      };
+    });
     return { id, name, inverter: 'INV-' + String(sectorIndex + 1).padStart(2, '0'), x, y, width: 98, depth: 132, rows };
   });
   const affected = sites[2];
@@ -72,37 +80,41 @@
     }
     const drive = (to, phase = 'Trasferimento') => add(to, distance(point, to) / speedTransfer, phase, 1.4);
     const corridor = affected.y + affected.depth + 4;
-    const entrance = affected.x + 11;
+    // Il robot si sposta a metà del corridoio fra due colonne (largo rowPitch − 2 fasce), a ovest della fila,
+    // e gira a 1,5 m dalle teste: metà del varco di 3 m fra le due metà del settore.
+    const aisle = row => row.a[0] - (rowPitch - 2 * stripWidth) / 2;
+    const lane = 1.5;
     drive([home[0], corridor]);
-    drive([entrance, corridor]);
-    for (const [i, row] of rows.entries()) {
-      const [a, b] = kind === 'inspect' && i % 2 ? [row.b, row.a] : [row.a, row.b];
-      const start = [a[0], a[1] + .7], finish = [b[0], b[1] + .7];
-      const side = a[0] < b[0] ? a[0] - 7 : a[0] + 7;
-      drive([side, point[1]]);
-      drive([side, start[1]]);
+    for (const row of rows) {
+      // Si entra dalla testa sud (b), la più vicina al corridoio, e si percorre la fila verso nord.
+      const start = [row.b[0] + .7, row.b[1]], finish = [row.a[0] + .7, row.a[1]];
+      drive([aisle(row), point[1]]);
+      drive([aisle(row), start[1] + lane]);
+      drive([start[0], start[1] + lane]);
       drive(start);
       if (kind === 'clean') {
         add(start, 6.4, 'Preparazione', .35, row.id);
         add(finish, rowLength / speedClean, 'Pulizia', 2.4, row.id);
         add(finish, 3, 'Richiusura', .35, row.id);
-        const turnPoint = [b[0] + 7, finish[1]];
-        const secondStrip = [b[0], finish[1] + stripWidth];
-        const secondFinish = [a[0], secondStrip[1]];
-        drive(turnPoint);
-        drive([turnPoint[0], secondStrip[1]]);
+        // Seconda passata sulla fascia accanto, stripWidth più a est, di ritorno verso la testa sud.
+        const secondStrip = [finish[0] + stripWidth, finish[1]];
+        const secondFinish = [start[0] + stripWidth, start[1]];
+        drive([finish[0], finish[1] - lane]);
+        drive([secondStrip[0], finish[1] - lane]);
         drive(secondStrip);
         add(secondStrip, 6.4, 'Preparazione', .35, row.id);
         add(secondFinish, rowLength / speedClean, 'Pulizia', 2.4, row.id, true);
         add(secondFinish, 3, 'Richiusura', .35, row.id);
+        drive([point[0], point[1] + lane]);
       } else {
         add(start, 12, 'Preparazione', .35, row.id);
         add(finish, rowLength / speedClean, 'Ispezione', 1.1, row.id);
+        drive([point[0], point[1] - lane]);
       }
     }
-    const outside = kind === 'inspect' && rows.length % 2 ? affected.x + 82 : entrance;
-    drive([outside, point[1]], 'Rientro');
-    drive([outside, corridor], 'Rientro');
+    const last = rows.at(-1);
+    drive([aisle(last), point[1]], 'Rientro');
+    drive([aisle(last), corridor], 'Rientro');
     drive([home[0], corridor], 'Rientro');
     drive(home, 'Rientro');
     return { kind, segments, end, energy, rows: rows.map(row => row.id) };
@@ -395,7 +407,7 @@
     return { advanceTo };
   }
 
-  const api = { scenario, createSimulation, minuteAt, turnSeconds, turnPosition, sites, homes, bounds, ratedMwp, nominalAc, rowAreaSqm, stopWind, reserve, step, speedClean, speedTransfer };
+  const api = { scenario, createSimulation, minuteAt, turnSeconds, turnPosition, sites, homes, bounds, ratedMwp, nominalAc, rowAreaSqm, rowPitch, stripWidth, stopWind, reserve, step, speedClean, speedTransfer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.SolarOakDemo = api;
 })();
