@@ -199,6 +199,11 @@ test('l’immagine dell’erba: un disegno per altezza, tagliata dopo lo sfalcio
   assert.deepEqual([8, 14.9, 15, 25, 25.1].map(height => grassImage(height)),
     ['erba-bassa.svg', 'erba-bassa.svg', 'erba-media.svg', 'erba-media.svg', 'erba-alta.svg']);
   assert.deepEqual([6.9, 30].map(height => grassImage(height, true)), ['erba-tagliata.svg', 'erba-tagliata.svg']);
+  // la vista e il motore (immagine del ticket SFA) scelgono con le stesse soglie
+  const engine = require('./motore_anno_fossano.cjs').grassImage;
+  for (let tenths = 0; tenths <= 400; tenths++) {
+    for (const mown of [false, true]) assert.equal(grassImage(tenths / 10, mown), engine(tenths / 10, mown), tenths / 10 + ' ' + mown);
+  }
   // giorno d'inverno: erba corta in tutte le zone
   const winter = maintenanceView(year, at('2023-02-10', '12:00'), { customer: false }).oggi.vegetazione.zone;
   assert.deepEqual(winter.map(item => [item.altezza, item.immagine]), Array(6).fill([8, './icone/erba-bassa.svg']));

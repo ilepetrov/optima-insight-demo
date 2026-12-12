@@ -6,7 +6,8 @@ const month = 30 * 86400000;
 const grassThreshold = 25;
 const iso = ms => new Date(ms).toISOString();
 // Immagine simulata dell'erba per altezza (decisione di ILE, §7.5): sotto 15 cm bassa, fino alla soglia media,
-// oltre alta; la mattina dopo lo sfalcio tagliata. La usano il motore per il ticket SFA e la vista per ogni zona.
+// oltre alta; la mattina dopo lo sfalcio tagliata. Stesse soglie di grassImage del motore, che dà l'immagine del
+// ticket SFA: il motore non si tocca (la sua sorgente è l'impronta del banco prove), una prova le tiene uguali.
 const grassImage = (height, mown = false) => mown ? 'erba-tagliata.svg'
   : height < 15 ? 'erba-bassa.svg' : height <= grassThreshold ? 'erba-media.svg' : 'erba-alta.svg';
 // un istante dopo `at` non è ancora successo: vale null, non la data futura
