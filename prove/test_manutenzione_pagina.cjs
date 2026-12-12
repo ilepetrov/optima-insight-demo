@@ -115,6 +115,30 @@ test('la rete: gettone finto sul ramo cabina, cookie sul portale, 401 diventa st
   assert.equal(chiamate.length, 4); // il gettone mancante non ha chiamato la rete
 });
 
+// La pagina intera su un DOM finto minimo (solo gli elementi che il caricamento tocca) e una rete che risponde 401.
+async function paginaScaduta(search) {
+  const nodi = new Map();
+  const nodo = () => ({ hidden: false, textContent: '', href: '', value: '', replaceChildren() {}, append() {}, addEventListener() {} });
+  const document = { getElementById: id => nodi.get(id) ?? nodi.set(id, nodo()).get(id) };
+  const progetto = { dimenticata: 0, readSession: () => ({ token: 'gettone.finto.test' }), forgetSession() { this.dimenticata++; } };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'manutenzione.js'), 'utf8'), {
+    window: { SolarOakPerformanceConfig: progetto }, document, location: { search, protocol: 'https:' }, URLSearchParams, AbortSignal,
+    Option: function () {}, fetch: async () => new Response('{"error":"Sessione scaduta. Accedi di nuovo."}', { status: 401 }),
+  });
+  for (let i = 0; i < 100 && nodi.get('stato').textContent !== 'Sessione scaduta. Accedi di nuovo.'; i++) await new Promise(r => setTimeout(r, 10));
+  return { dimenticata: progetto.dimenticata, stato: nodi.get('stato').textContent, accesso: !nodi.get('accesso').hidden };
+}
+
+test('un 401 dal Portale non fa uscire il personale da Cabina e Performance; il gettone scaduto sì', async () => {
+  // personale con la sessione nella stessa scheda che apre la Manutenzione del Portale: il cookie è scaduto, la sessione resta
+  assert.deepEqual(await paginaScaduta('?da=portale'), { dimenticata: 0, stato: 'Sessione scaduta. Accedi di nuovo.', accesso: false });
+  // dalla Cabina pilota e da Performance il gettone scaduto si dimentica e si chiede l'accesso
+  assert.deepEqual(await paginaScaduta('?da=cabina'), { dimenticata: 1, stato: 'Sessione scaduta. Accedi di nuovo.', accesso: true });
+  assert.deepEqual(await paginaScaduta('?da=performance'), { dimenticata: 1, stato: 'Sessione scaduta. Accedi di nuovo.', accesso: true });
+  // la simulazione non usa la sessione: non la tocca
+  assert.equal((await paginaScaduta('?da=cabina&modalita=simulazione')).dimenticata, 0);
+});
+
 test('prendere in carico e annotare: stesso percorso della Cabina, requestId nuovo', async () => {
   const chiamate = [];
   const finto = async (url, opzioni) => { chiamate.push({ url, opzioni }); return new Response('{"ticket":"TRK-001"}', { status: 200 }); };

@@ -251,7 +251,9 @@
   function accesso(testo = '') {
     sequenza++;
     sessione = quadro = null;
-    project.forgetSession(); // un gettone scaduto non va riproposto al prossimo caricamento
+    // un gettone scaduto non va riproposto al prossimo caricamento; il 401 del Portale riguarda il suo cookie,
+    // non la sessione del personale che Cabina e Performance usano nella stessa scheda: quella resta
+    if (indirizzo(origine, simulato, query).accesso === 'gettone') project.forgetSession();
     el('ticket').replaceChildren();
     el('strumenti').hidden = el('esci').hidden = el('quadro').hidden = true;
     // il Portale entra dal suo cookie: l'accesso con password di qui non lo rinnoverebbe
